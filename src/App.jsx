@@ -1,3 +1,4 @@
+import { isOrderDate, orderAgeDays, orderAgeLabel } from "./orderDates";
 import { filterOrders, resultPage, loadQuery } from "./orderFilters";
 import ResultPagination from "./ResultPagination";
 import { openFinancialReportPrint } from "./financialReportPrint";
@@ -170,7 +171,7 @@ export default function App(){
   const [recordEditor,setRecordEditor]=useState(null);
   const [showEditOrder,setShowEditOrder]=useState(false);
   const [editOrderTarget,setEditOrderTarget]=useState(null);
-  const [editOrderForm,setEditOrderForm]=useState({customer:"",phone:"",jackets:"",total:"",extras:"",deliveryPaid:true,deliveryArea:"",orderType:""});
+  const [editOrderForm,setEditOrderForm]=useState({date:"",customer:"",phone:"",jackets:"",total:"",extras:"",deliveryPaid:true,deliveryArea:"",orderType:""});
   const [showImport,setShowImport]=useState(false);
   const [importRows,setImportRows]=useState([]);
   const [importing,setImporting]=useState(false);
@@ -1137,10 +1138,11 @@ export default function App(){
   const saveOrderEdit=async()=>{
     if(!can("orders"))return;
     const o=editOrderTarget;
-    if(!editOrderForm.date||!editOrderForm.phone.trim()||!Number.isInteger(Number(editOrderForm.jackets))||Number(editOrderForm.jackets)<1||!Number.isFinite(Number(editOrderForm.total))||Number(editOrderForm.total)<0||editOrderForm.total===""||!Number.isInteger(Number(editOrderForm.extras))||Number(editOrderForm.extras)<0){showT(rtl?"يرجى تعبئة الحقول":"Fill required fields","error");return;}
+    if(!isOrderDate(editOrderForm.date)){showT(rtl?"أدخل تاريخ طلب صحيحاً":"Enter a valid order date","error");return;}
+    if(!editOrderForm.phone.trim()||!Number.isInteger(Number(editOrderForm.jackets))||Number(editOrderForm.jackets)<1||!Number.isFinite(Number(editOrderForm.total))||Number(editOrderForm.total)<0||editOrderForm.total===""||!Number.isInteger(Number(editOrderForm.extras))||Number(editOrderForm.extras)<0){showT(rtl?"يرجى تعبئة الحقول":"Fill required fields","error");return;}
     if(jacketErrors.some(e=>e.order_id===o.id&&Number(e.affectedJackets??e.affected_jackets??1)>Number(editOrderForm.jackets))){showT(rtl?"صحح عدد الجاكيتات المتأثرة في البلاغ أولاً":"Correct the affected jacket count in the report first","error");return;}
     const changes=[];
-    if(editOrderForm.date!==o.date)changes.push(`${o.date} → ${editOrderForm.date}`);
+    if(editOrderForm.date!==o.date)changes.push(`${t.orderDate}: ${o.date} → ${editOrderForm.date}`);
     if(editOrderForm.customer!==o.customer) changes.push((rtl?"الاسم: ":"Name: ")+o.customer+" → "+editOrderForm.customer);
     if(editOrderForm.phone!==o.phone&&editOrderForm.phone) changes.push((rtl?"الهاتف: ":"Phone: ")+o.phone+" → "+editOrderForm.phone);
     if(Number(editOrderForm.jackets)!==o.jackets) changes.push((rtl?"الجاكيتات: ":"Jackets: ")+o.jackets+" → "+editOrderForm.jackets);
@@ -1151,7 +1153,7 @@ export default function App(){
     if(editOrderForm.orderType!==(o.orderType||"")) changes.push((rtl?"النوع: ":"Type: ")+(o.orderType||"--")+" → "+(editOrderForm.orderType||"--"));
     const d=new Date().toISOString().slice(0,10);
     const historyEntry=changes.length>0?{date:d,type:"edit",by:currentUser?.name||"Admin",changes:changes.join(" | ")}:null;
-    try{const {error}=await supabase.from("orders").update({date:editOrderForm.date,customer:editOrderForm.customer,phone:editOrderForm.phone||o.phone,jackets:Number(editOrderForm.jackets),total:Number(editOrderForm.total),extras:Number(editOrderForm.extras)||0,delivery_paid:editOrderForm.deliveryPaid,history:[...(o.history||[]),...(historyEntry?[historyEntry]:[])],delivery_area:editOrderForm.deliveryArea,order_type:editOrderForm.orderType,updated:d}).eq("id",o.id);if(error)throw error;}catch(e){showT((rtl?"تعذر حفظ التعديل: ":"Could not save changes: ")+e.message,"error");return;}
+    try{await updateRecord(supabase,"orders",o.id,{date:editOrderForm.date,customer:editOrderForm.customer,phone:editOrderForm.phone||o.phone,jackets:Number(editOrderForm.jackets),total:Number(editOrderForm.total),extras:Number(editOrderForm.extras)||0,delivery_paid:editOrderForm.deliveryPaid,history:[...(o.history||[]),...(historyEntry?[historyEntry]:[])],delivery_area:editOrderForm.deliveryArea,order_type:editOrderForm.orderType,updated:d});}catch(e){showT((rtl?"تعذر حفظ التعديل: ":"Could not save changes: ")+e.message,"error");return;}
     setOrders(prev=>prev.map(x=>x.id!==o.id?x:{
       ...x,
       date:editOrderForm.date,
@@ -1426,7 +1428,7 @@ export default function App(){
             <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
                 <h3 style={{margin:"0 0 12px",fontSize:13,fontWeight:700}}>👤 {t.customerInfo}</h3>
-                {[[t.name,o.customer||"--"],[t.phone,o.phone],[t.orderDate,o.date],[t.deliveryArea,o.deliveryArea||"--"],[t.deliveryPayment,deliveryText(o)]].map(([k,v])=>(
+                {[[t.name,o.customer||"--"],[t.phone,o.phone],[t.orderDate,o.date],...(Number(o.status)===12?[]:[[rtl?"عمر الطلب":"Order age",orderAgeLabel(o.date,rtl)]]),[t.deliveryArea,o.deliveryArea||"--"],[t.deliveryPayment,deliveryText(o)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"5px 0"}}>
                     <span style={{fontSize:12,color:tm}}>{k}</span><span style={{fontSize:13,fontWeight:600}}>{v}</span>
                   </div>
@@ -1538,7 +1540,7 @@ export default function App(){
               const supOrders=orders.filter(o=>o.supplier===sup.name);
               const act=supOrders.filter(o=>o.status!==12);
               const dlv=supOrders.filter(o=>o.status===12);
-              const dly=supOrders.filter(o=>o.status<9&&new Date(o.date)<new Date(Date.now()-30*86400000));
+              const dly=supOrders.filter(o=>o.status<9&&orderAgeDays(o.date)>30);
               return <div key={sup.id} style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
                   <div>
@@ -2683,7 +2685,7 @@ export default function App(){
         <div style={{background:bgC,borderRadius:16,padding:32,width:520,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
           <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}>✏️ {rtl?"تعديل الطلب":"Edit Order"}</h2>
           <p style={{color:tm,fontSize:13,margin:"0 0 20px"}}>{editOrderTarget.id}</p>
-          <label style={{display:"block",marginBottom:12}}>{t.orderDate}<input type="date" value={editOrderForm.date} onChange={e=>setEditOrderForm(p=>({...p,date:e.target.value}))} style={IS}/></label>
+          <label style={{display:"block",marginBottom:12}}><span style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.orderDate} *</span><input type="date" required value={editOrderForm.date} onChange={e=>setEditOrderForm(p=>({...p,date:e.target.value}))} style={IS}/><span style={{display:"block",fontSize:11,color:tm,marginTop:5}}>{rtl?"تاريخ الطلب الأصلي — يُستخدم لحساب عمر الطلب.":"Original order date — used to calculate order age."} {isOrderDate(editOrderForm.date)&&orderAgeLabel(editOrderForm.date,rtl)}</span></label>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:8}}>
             <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.customerName}</label><input value={editOrderForm.customer} onChange={e=>setEditOrderForm(p=>({...p,customer:e.target.value}))} style={IS}/></div>
             <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.phoneNumber}</label><input value={editOrderForm.phone} onChange={e=>setEditOrderForm(p=>({...p,phone:e.target.value}))} style={IS}/></div>

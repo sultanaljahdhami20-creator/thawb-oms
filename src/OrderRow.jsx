@@ -1,3 +1,4 @@
+import { orderAgeLabel } from "./orderDates";
 import { memo } from "react";
 import { Badge } from "./UIControls";
 
@@ -8,7 +9,7 @@ export default memo(function OrderRow({o,i,selected,bc,tm,t,rtl,label,badgeColor
                       <td style={{padding:"12px 14px",fontWeight:700,color:"#E05E5C"}}>{o.isUrgent&&<span style={{marginLeft:4,marginRight:4}}>⚡</span>}{o.id}</td>
                       <td style={{padding:"12px 14px",fontWeight:600}}>{o.customer||"--"}</td>
                       <td style={{padding:"12px 14px",color:tm}}>{o.phone}</td>
-                      <td style={{padding:"12px 14px",color:tm}}>{o.date}</td>
+                      <td style={{padding:"12px 14px",color:tm}}>{o.date}{Number(o.status)!==12&&<div style={{fontSize:11,marginTop:4,whiteSpace:"nowrap"}}>{orderAgeLabel(o.date,rtl)}</div>}</td>
                       <td style={{padding:"12px 14px"}}>{o.jackets}</td>
                       <td style={{padding:"12px 14px",color:tm}}>{o.extras||0}</td>
                       <td style={{padding:"12px 14px",fontWeight:600}}>{fmt(o.total)}</td>
