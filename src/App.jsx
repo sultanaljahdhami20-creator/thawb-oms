@@ -1,33 +1,40 @@
-import { isOrderDate, orderAgeDays, orderAgeLabel } from "./orderDates";
+import { isOrderDate, orderAgeLabel } from "./orderDates";
 import { filterOrders, resultPage, loadQuery } from "./orderFilters";
 import ResultPagination from "./ResultPagination";
 import { openFinancialReportPrint } from "./financialReportPrint";
-import OrderRow from "./OrderRow";
+
 import { useUIEvent } from "./useUIEvent";
-import { Badge, Btn, MultiFilter } from "./UIControls";
+import { Badge, MultiFilter } from "./UIControls";
 import UIIcon from "./UIIcon";
-import "./appearance.css";
+
+import {Navigation,SignIn} from './atelier/Shell.jsx'
+import {Brand} from './atelier/Core.jsx'
+import {OrderDesk,Detail,CreateOrder,Receipt} from './atelier/Orders.jsx'
+import {Suppliers,Team,Spend,QuickPeriod,Profit,Module} from './atelier/Operations.jsx'
+import {StatusSheet,AssignmentSheet,VendorSheet} from './atelier/OrderActions.jsx'
+import Overview from './atelier/Overview.jsx'
+
 import { supplierOrderCost, isSupplierDebt, supplierAccountTotals, supplierEntryLabel } from "./supplierAccounting";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { supabase } from "./supabase";
-import * as XLSX from "xlsx";
+import { confirmedRecord, writeSelectedOrders } from "./confirmedWrites";
 import DeliverySummary from "./DeliverySummary";
 import { DEFAULT_DELIVERY_RATE, deliverySummary, expectedNetProfit } from "./deliveryAccounting";
 import RefundsPage from "./RefundsPage";
 import BusinessDocuments from "./BusinessDocuments.jsx";
 import { dismissOrderError } from "./errorOrders";
-import InstallApp from "./InstallApp";
 import RecordEditor from "./RecordEditor";
 import JacketErrors from "./JacketErrors";
 import {normalizeReport} from "./jacketWorkflow";
 import {updateRecord,saveJacketCorrection,saveJacketNoteEdit} from "./recordEdits";
 import PermissionEditor from "./PermissionEditor";
-import { PERMISSIONS, hasPermission, canManageUser, canSaveUser, initialPage, persistUser } from "./permissions";
+import { hasPermission, canManageUser, canSaveUser, initialPage, persistUser } from "./permissions";
 import { createOrderWithPayment } from "./orderCreation";
 import { handleEnterSubmit } from "./keyboardSubmit";
 
 const C={navy:"#1A2744",navyMid:"#202F4D",navyLight:"#2A3F66",coral:"#E05E5C",coralLight:"#F5E8E8",green:"#2D7A4F",greenLight:"#E6F4EC",slate:"#64748B",slateLight:"#F1F5F9",white:"#FFFFFF",bg:"#F4F6FA",border:"#E2E8F0",text:"#1E293B",textMid:"#475569"};
 const SC=[{color:"#6366F1",bg:"#EEF2FF"},{color:"#F59E0B",bg:"#FFFBEB"},{color:"#0EA5E9",bg:"#E0F2FE"},{color:"#8B5CF6",bg:"#F5F3FF"},{color:"#EC4899",bg:"#FDF2F8"},{color:"#14B8A6",bg:"#F0FDFA"},{color:"#F97316",bg:"#FFF7ED"},{color:"#EF4444",bg:"#FEF2F2"},{color:"#22C55E",bg:"#F0FDF4"},{color:"#3B82F6",bg:"#EFF6FF"},{color:"#2D7A4F",bg:"#E6F4EC"},{color:"#7C3AED",bg:"#F5F3FF"},{color:"#DC2626",bg:"#FEF2F2"}];
+const sc=(id)=>SC[id-1]||SC[0];
 const fmt=(n)=>Number(n).toLocaleString()+" OMR";
 
 const T={
@@ -36,17 +43,6 @@ ar:{brand:"ثوب",brandSub:"إدارة الطلبات",dashboard:"الرئيس�
 };
 
 
-const SEED_SUPPLIERS=[
-  {id:"sup-1",name:"Al-Noor Tailoring",phone:"24123456",spec:"Jackets & Embroidery",unitPrice:12,payments:[]},
-  {id:"sup-2",name:"Gulf Stitch Co.",phone:"24234567",spec:"Bulk Jackets",unitPrice:10,payments:[]},
-];
-
-const SEED_USERS=[
-  {id:"u-1",name:"Sultan (Owner)",email:"sultan@thawb.om",role:"admin",pass:"admin123",dashboard:true,perms:{orders:true,payments:true,reports:true,suppliers:true,users:true}},
-  {id:"u-2",name:"Sara Al-Raisi",email:"sara@thawb.om",role:"cs",pass:"sara123",dashboard:true,perms:{orders:true,payments:true,reports:false,suppliers:false,users:false}},
-  {id:"u-3",name:"Khalid Al-Maqbali",email:"khalid@thawb.om",role:"cs",pass:"khalid123",dashboard:true,perms:{orders:true,payments:true,reports:true,suppliers:false,users:false}},
-  {id:"u-4",name:"Hessa Al-Farsi",email:"hessa@thawb.om",role:"viewer",pass:"hessa123",dashboard:false,perms:{orders:false,payments:false,reports:true,suppliers:false,users:false}},
-];
 
 const ORDER_TYPES_EN=["Cotton Full","Full Leather","Cotton & Leather","Hoodie","Mix"];
 const ORDER_TYPES_AR=["قطن كامل","جلد كامل","قطن وجلد","هودي","مكس"];
@@ -77,15 +73,15 @@ export default function App(){
   const [loginErr,setLoginErr]=useState("");
 
   // ── Core state
-  const [lang,setLang]=useState("en");
+  const [lang,setLang]=useState("ar");
   const [page,setPage]=useState("dashboard");
   const [dark,setDark]=useState(false);
   const [toast,setToast]=useState(null);
 
   // ── Data
   const [orders,setOrders]=useState([]);
-  const [suppliers,setSuppliers]=useState(SEED_SUPPLIERS);
-  const [users,setUsers]=useState(SEED_USERS);
+  const [suppliers,setSuppliers]=useState([]);
+  const [users,setUsers]=useState([]);
   const [activityLog,setActivityLog]=useState([]);
   const [logUserFilter,setLogUserFilter]=useState("");
   const [expenses,setExpenses]=useState([]);
@@ -162,10 +158,7 @@ export default function App(){
 
   // ── Settings
   const [settings,setSettings]=useState(SEED_SETTINGS);
-  const [showSettings,setShowSettings]=useState(false);
   const [settingsForm,setSettingsForm]=useState(SEED_SETTINGS);
-  const [pinInput,setPinInput]=useState("");
-  const [pinAction,setPinAction]=useState(null);
 
   // ── Edit Order
   const [recordEditor,setRecordEditor]=useState(null);
@@ -357,7 +350,6 @@ export default function App(){
   const [loadAttempt,setLoadAttempt]=useState(0);
   const [ordersPage,setOrdersPage]=useState(1);
   const [reportsPage,setReportsPage]=useState(1);
-  const [mobileNav,setMobileNav]=useState(false);
 
   const parseStoredArray=(value)=>{
     if(Array.isArray(value))return value;
@@ -394,7 +386,7 @@ export default function App(){
           loadQuery(supabase.from("financial_reports").select("*").order("created_at",{ascending:false})),
           loadQuery(supabase.from("compensation_requests").select("*").order("requested_at",{ascending:false}))
         ]);
-        if(ordersLoadError || financialReportsLoadError || !ords || !usrs) throw ordersLoadError || financialReportsLoadError || new Error("Could not load orders or users");
+        if(ordersLoadError || financialReportsLoadError || !ords || !usrs?.length) throw ordersLoadError || financialReportsLoadError || new Error("Could not load orders or users");
         if(ordersLoadError||reportsLoadError)setJacketLoadError("تعذر تحميل بيانات الطلبات أو البلاغات. أعد المحاولة قبل التعديل / Orders or reports failed to load. Retry before editing");
         if(ords){
           setOrders(ords.map(o=>({
@@ -479,8 +471,30 @@ export default function App(){
   const rtl=lang==="ar";
   const dir=rtl?"rtl":"ltr";
   const sl=(id)=>t.statuses[id-1]||"";
-  const sc=(id)=>SC[id-1]||SC[0];
-  const showT=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),3000);};
+
+  const toastTimer=useRef(null);
+  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);
+  const showT=(msg,type="success")=>{
+    clearTimeout(toastTimer.current);
+    setToast({msg,type});
+    toastTimer.current=setTimeout(()=>setToast(null),4000);
+  };
+  const writeError=()=>showT(rtl?"تعذّر تأكيد التغييرات. حدّث الصفحة وتحقق من السجلات قبل إعادة المحاولة.":"Changes could not be confirmed. Refresh and check the records before retrying.","error");
+  const saveChanges=async query=>{
+    try{return await confirmedRecord(query);}
+    catch{writeError();return null;}
+  };
+  const updateOrders=async(ids,patch)=>{
+    try{
+      await writeSelectedOrders(ids,()=>supabase.from("orders").update(patch),confirmed=>{
+        const fields="is_urgent" in patch?{...patch,isUrgent:patch.is_urgent}:patch;
+        const merge=o=>o&&confirmed.has(o.id)?{...o,...fields}:o;
+        setOrders(prev=>prev.map(merge));
+        setSelected(merge);
+      });
+      return true;
+    }catch{writeError();return false;}
+  };
 
   const can=(perm)=>hasPermission(currentUser,perm);
 
@@ -494,7 +508,7 @@ export default function App(){
     }});
   };
   const field=(key,ar,en,extra={})=>({key,ar,en,...extra});
-  const editButton=(action)=>currentUser?.role==="admin"&&<button type="button" onClick={action} style={{background:C.slateLight,color:tp,border:"1px solid "+bc,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:12,fontWeight:700}}>✏️ {rtl?"تعديل":"Edit"}</button>;
+  const editButton=(action)=>currentUser?.role==="admin"&&<button type="button" onClick={action} style={{background:C.slateLight,color:tp,border:"1px solid "+bc,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:12,fontWeight:700}}><UIIcon name="orders"/> {rtl?"تعديل":"Edit"}</button>;
   const openErrorEdit=error=>{
     adminEdit(rtl?"تعديل بلاغ الجاكيت":"Edit jacket report",[
       field("order_id","الطلب المرتبط","Linked order",{required:true,options:orders.map(o=>({value:o.id,label:`${o.id} · ${o.customer||o.phone}`}))}),
@@ -583,7 +597,9 @@ export default function App(){
     if(!can("expenses"))return;
     if(!newExp.date||!newExp.category||!newExp.amount){showT(rtl?"يرجى تعبئة الحقول المطلوبة":"Fill required fields","error");return;}
     const entry={date:newExp.date,category:newExp.category,amount:Number(newExp.amount),note:newExp.note,by:currentUser?.name||"Admin",created_at:new Date().toISOString()};
-    try{const {data}=await supabase.from("expenses").insert(entry).select().single();if(data)entry.id=data.id;}catch(e){}
+    const saved=await saveChanges(supabase.from("expenses").insert(entry));
+    if(!saved)return;
+    entry.id=saved.id;
     setExpenses(prev=>[entry,...prev]);
     logActivity(rtl?"مصروف جديد":"New expense",`${newExp.category} — ${fmt(Number(newExp.amount))}`);
     setNewExp({date:"",category:"",amount:"",note:""});setShowNewExp(false);
@@ -593,16 +609,15 @@ export default function App(){
   const deleteExpense=async(exp)=>{
     if(!can("expenses"))return;
     if(!window.confirm(rtl?"حذف هذا المصروف؟":"Delete this expense?"))return;
-    try{await supabase.from("expenses").delete().eq("id",exp.id);}catch(e){}
+    if(!await saveChanges(supabase.from("expenses").delete().eq("id",exp.id)))return;
     setExpenses(prev=>prev.filter(e=>e.id!==exp.id));
     showT(rtl?"تم الحذف":"Deleted");
   };
 
   const toggleUrgent=async(o)=>{
+    if(!can("orders"))return;
     const val=!o.isUrgent;
-    try{await supabase.from("orders").update({is_urgent:val}).eq("id",o.id);}catch(e){}
-    setOrders(prev=>prev.map(x=>x.id!==o.id?x:{...x,isUrgent:val}));
-    if(selected?.id===o.id)setSelected(s=>({...s,isUrgent:val}));
+    if(!await updateOrders([o.id],{is_urgent:val}))return;
     logActivity(val?(rtl?"تعليم مستعجل":"Marked urgent"):(rtl?"إلغاء المستعجل":"Removed urgent"),o.id);
     showT(val?(rtl?"⚡ تم تعليم الطلب كمستعجل":"⚡ Order marked urgent"):(rtl?"تم إلغاء التعليم":"Urgent removed"));
   };
@@ -632,7 +647,9 @@ export default function App(){
 
   const logActivity=(action,details)=>{
     const entry={user_id:currentUser?.id||"",user_name:currentUser?.name||"Admin",action,details,created_at:new Date().toISOString()};
-    (async()=>{try{await supabase.from("activity_log").insert({user_id:entry.user_id,user_name:entry.user_name,action,details});}catch(e){}})();
+    Promise.resolve(supabase.from("activity_log").insert({user_id:entry.user_id,user_name:entry.user_name,action,details}))
+      .then(({error})=>{if(error)console.warn("Activity log unavailable");})
+      .catch(()=>console.warn("Activity log unavailable"));
     setActivityLog(prev=>[entry,...prev]);
   };
 
@@ -680,7 +697,7 @@ export default function App(){
     if(!can("accounts"))return;
     const val=Number(rateEditVal);
     if(!val||val<=0){showT(rtl?"أدخل سعر صرف صحيح":"Enter valid rate","error");return;}
-    try{await supabase.from("financial_settings").upsert({id:"main",exchange_rate:val,type_costs:typeCosts,delivery_rate_omr:deliveryRate});}catch(e){}
+    if(!await saveChanges(supabase.from("financial_settings").upsert({id:"main",exchange_rate:val,type_costs:typeCosts,delivery_rate_omr:deliveryRate})))return;
     setExchangeRate(val);setShowRateEdit(false);
     logActivity(rtl?"تحديث سعر الصرف":"Exchange rate updated",`1 OMR = ${val} AED`);
     showT(rtl?"تم تحديث سعر الصرف":"Rate updated");
@@ -690,7 +707,7 @@ export default function App(){
     if(!can("accounts"))return;
     const cleaned={};
     Object.keys(costsForm).forEach(k=>{cleaned[k]=Number(costsForm[k])||0;});
-    try{await supabase.from("financial_settings").upsert({id:"main",exchange_rate:exchangeRate,type_costs:cleaned,delivery_rate_omr:deliveryRate});}catch(e){}
+    if(!await saveChanges(supabase.from("financial_settings").upsert({id:"main",exchange_rate:exchangeRate,type_costs:cleaned,delivery_rate_omr:deliveryRate})))return;
     setTypeCosts(cleaned);setShowCostsEdit(false);
     logActivity(rtl?"تحديث أسعار الأنواع":"Type costs updated","");
     showT(rtl?"تم تحديث الأسعار":"Costs updated");
@@ -748,24 +765,33 @@ export default function App(){
   // ── Jacket Errors
   // ── Login
   const doLogin=()=>{
-    const u=users.find(x=>x.email===loginEmail&&x.pass===loginPass);
+    const u=users.find(x=>x.email===loginEmail.trim()&&x.pass===loginPass);
     if(!u){setLoginErr(rtl?"بيانات خاطئة":"Wrong email or password");return;}
-    setCurrentUser(u);setLoginErr("");
+    setCurrentUser(u);setLoginErr("");setLoginPass("");
     setPage(initialPage(u));
-    try{localStorage.setItem("thawb_user_id",u.id);}catch(e){}
+    try{localStorage.setItem("thawb_user_id",u.id);}catch{/* Storage can be disabled. */}
   };
 
   const totSales=orders.reduce((s,o)=>s+o.total,0);
   const totPaid=orders.reduce((s,o)=>s+o.paid,0);
-  const pending=orders.filter(o=>o.paid<o.total);
 
-  const filtOrd=useMemo(()=>filterOrders(orders,{search,statuses:fStatus,suppliers:fSup,urgentOnly}),[orders,search,fStatus,fSup,urgentOnly]);
+  const [dueOnly,setDueOnly]=useState(false);
+  const filtOrd=useMemo(()=>filterOrders(orders,{search,statuses:fStatus,suppliers:fSup,urgentOnly,type:dueOnly?"outstanding":"all"}),[orders,search,fStatus,fSup,urgentOnly,dueOnly]);
   const statusOptions=t.statuses.map((label,index)=>({value:index+1,label}));
   const supplierOptions=suppliers.map(({name})=>({value:name,label:name}));
   const warehouseOrders=useMemo(()=>orders.filter(o=>o.status===10),[orders]);
 
   const rFilt=useMemo(()=>filterOrders(orders,{from:rFrom,to:rTo,statuses:rSt,suppliers:rFac,type:rType}),[orders,rFrom,rTo,rSt,rFac,rType]);
-  const orderResults=resultPage(filtOrd,ordersPage);
+
+      const [sort,changeSort]=useState('date-desc')
+      const [collapsed,collapse]=useState(false)
+      const orderResults=useMemo(()=>{
+        const [field,order]=sort.split('-')
+        const sorted=filtOrd.slice().sort((a,b)=>(order==='asc'?1:-1)*
+          (typeof a[field]==='number'?a[field]-b[field]:String(a[field]||'').localeCompare(String(b[field]||''))))
+        return resultPage(sorted,ordersPage,12)
+      },[filtOrd,ordersPage,sort])
+
   const reportResults=resultPage(rFilt,reportsPage);
 
   const cLabels={orderNum:t.orderNum,customer:t.customer,phone:t.phone,date:t.date,jackets:t.jackets,total:t.total,paid:t.paid,balance:t.balance,status:t.status,supplier:t.supplier,deliveryArea:rtl?"منطقة التوصيل":"Delivery Area",deliveryPaid:t.deliveryPayment,deliveryCost:rtl?"تكلفة التوصيل":"Delivery cost",deliveryRemaining:rtl?"المتبقي للتوصيل":"Delivery remaining"};
@@ -782,9 +808,7 @@ export default function App(){
   };
 
   // ── Settings persistence
-  const saveSettingsToDb=async(newSettings)=>{
-    try{
-      await supabase.from("settings").update({
+  const saveSettingsToDb=newSettings=>saveChanges(supabase.from("settings").update({
         cycle_year:newSettings.cycleYear,
         cycle_label:newSettings.cycleLabel,
         invoice_prefix:newSettings.invoicePrefix,
@@ -793,9 +817,7 @@ export default function App(){
         security_pin:newSettings.securityPin,
         require_pin_for_delete:newSettings.requirePinForDelete,
         require_pin_for_payment:newSettings.requirePinForPayment,
-      }).eq("id","main");
-    }catch(e){console.log("Settings save error",e);}
-  };
+      }).eq("id","main"));
 
   // ── Order actions
   const genOrderId=()=>{
@@ -805,7 +827,11 @@ export default function App(){
 
   const saveOrd=async(force)=>{
     if(savingOrder)return;
-    if(!newO.phone||!newO.jackets||!newO.total){showT(t.fillRequired,"error");return;}
+    if(!newO.phone.trim()||!newO.jackets||!newO.total){showT(t.fillRequired,"error");return;}
+    if(!Number.isInteger(Number(newO.jackets))||Number(newO.jackets)<1||!Number.isInteger(Number(newO.extras))||Number(newO.extras)<0){
+      showT(rtl?"أدخل عددًا صحيحًا للقطع والإضافات":"Enter valid whole numbers for quantities and extras","error");return;
+    }
+    if(!Number.isFinite(Number(newO.total))||Number(newO.total)<=0){showT(t.invalidAmount,"error");return;}
     if(!Number.isFinite(Number(newO.paid))||Number(newO.paid)<0){showT(t.invalidAmount,"error");return;}
     if(!force){
       const today=new Date().toISOString().slice(0,10);
@@ -836,9 +862,10 @@ export default function App(){
     const file=e.target.files[0];
     if(!file)return;
     const reader=new FileReader();
-    reader.onload=(evt)=>{
+    reader.onload=async(evt)=>{
       try{
         const data=new Uint8Array(evt.target.result);
+        const XLSX=await import("xlsx");
         const wb=XLSX.read(data,{type:"array"});
         const sheet=wb.Sheets[wb.SheetNames[0]];
         const json=XLSX.utils.sheet_to_json(sheet,{defval:""});
@@ -858,7 +885,7 @@ export default function App(){
           };
         }).map(r=>({...r,valid:!!(r.phone&&r.jackets>0&&r.total>0)}));
         setImportRows(mapped);
-      }catch(err){showT(rtl?"خطأ في قراءة الملف":"Error reading file","error");}
+      }catch{showT(rtl?"خطأ في قراءة الملف":"Error reading file","error");}
     };
     reader.readAsArrayBuffer(file);
   };
@@ -893,12 +920,24 @@ export default function App(){
 
   const deleteOrder=async(id)=>{
     if(!can("deleteOrders"))return;
-    try{await supabase.from("orders").delete().eq("id",id);}catch(e){}
+    if(!await saveChanges(supabase.from("orders").delete().eq("id",id)))return;
     setOrders(prev=>prev.filter(o=>o.id!==id));
     logActivity(rtl?"حذف طلب":"Order deleted",id);
     setShowDeleteOrder(false);setDeleteOrderTarget(null);
     if(selected?.id===id){setSelected(null);setPage("orders");}
     showT(t.orderDeleted);
+  };
+
+  const deleteSelected=async()=>{
+    if(!can("deleteOrders")||!selectedOrderIds.length)return;
+    if(!window.confirm(rtl?"حذف الطلبات المحددة؟ لا يمكن التراجع.":"Permanently delete the selected orders?"))return;
+    try{
+      await writeSelectedOrders(selectedOrderIds,()=>supabase.from("orders").delete(),confirmed=>{
+        setOrders(prev=>prev.filter(o=>!confirmed.has(o.id)));
+        setSelectedOrderIds(prev=>prev.filter(id=>!confirmed.has(id)));
+      });
+      showT(rtl?"تم الحذف":"Deleted");
+    }catch{writeError();}
   };
 
   // ── Extract numeric portion of an order id based on current format
@@ -1051,13 +1090,17 @@ export default function App(){
     }catch(e){showT((rtl?"تعذّر حذف الدفعة: ":"Could not delete payment: ")+(e?.message||String(e)),"error");}
   };
 
-  const updSt=async(oid,ns)=>{
-    const d=new Date().toISOString().slice(0,10);
-    try{await supabase.from("orders").update({status:ns,updated:d}).eq("id",oid);}catch(e){}
-    setOrders(prev=>prev.map(o=>o.id!==oid?o:{...o,status:ns,updated:d}));
-    logActivity(rtl?"تحديث حالة":"Status update",`${oid} → ${sl(ns)}`);
+  const applyStatus=async(ids,status)=>{
+    if(!can("orders")||!Number.isInteger(status)||!sl(status))return false;
+    const targets=new Set(ids);
+    const changes=orders.filter(o=>targets.has(o.id)&&o.status!==status).map(o=>o.id);
+    if(!changes.length)return false;
+    if(!await updateOrders(changes,{status,updated:new Date().toISOString().slice(0,10)}))return false;
+    logActivity(rtl?"تحديث حالة":"Status update",changes.join(", ")+" → "+sl(status));
     showT(rtl?"تم تحديث الحالة!":"Status updated!");
+    return true;
   };
+  const updSt=(oid,ns)=>applyStatus([oid],ns);
 
   // ── Supplier actions
   const saveSup=async()=>{
@@ -1083,22 +1126,42 @@ export default function App(){
 
   const deleteSup=async(id)=>{
     if(!can("manageSuppliers"))return;
-    try{await supabase.from("suppliers").delete().eq("id",id);}catch(e){}
-    const sName=suppliers.find(s=>s.id===id)?.name||"";
+    const supplier=suppliers.find(s=>s.id===id);
+    if(!supplier)return;
+    if(orders.some(o=>o.supplier===supplier.name)||supPayments.some(p=>p.supplier===supplier.name)||supplier.payments?.length){
+      showT(rtl?"لا يمكن حذف مورد مرتبط بطلبات أو دفعات":"Cannot delete a supplier with orders or payments","error");
+      return;
+    }
+    if(!window.confirm(t.deleteConfirm))return;
+    if(!await saveChanges(supabase.from("suppliers").delete().eq("id",id)))return;
     setSuppliers(prev=>prev.filter(s=>s.id!==id));
-    setOrders(prev=>prev.map(o=>o.supplier===sName?{...o,supplier:""}:o));
     showT(t.supplierDeleted);
   };
 
+  const assignOrders=(ids,supplier)=>updateOrders(ids,{supplier,updated:new Date().toISOString().slice(0,10)});
   const confirmAssign=async()=>{
-    if(!assignSup||assignSelected.length===0){showT(rtl?"اختر مورد وطلبات":"Select supplier and orders","error");return;}
-    const sName=suppliers.find(s=>s.id===assignSup)?.name||"";
-    const d=new Date().toISOString().slice(0,10);
-    try{
-      for(const oid of assignSelected){await supabase.from("orders").update({supplier:sName,updated:d}).eq("id",oid);}
-    }catch(e){}
-    setOrders(prev=>prev.map(o=>assignSelected.includes(o.id)?{...o,supplier:sName,updated:d}:o));
+    if(!can("suppliers"))return;
+    const supplier=suppliers.find(s=>s.id===assignSup);
+    if(!supplier||!assignSelected.length){showT(rtl?"اختر مورد وطلبات":"Select supplier and orders","error");return;}
+    if(!await assignOrders(assignSelected,supplier.name))return;
     setShowAssign(false);setAssignSup("");setAssignSelected([]);setSelectedOrderIds([]);showT(t.ordersAssigned);
+  };
+  const saveVendor=async name=>{
+    if(!can("suppliers")||!changeSupOrder||(name&&!suppliers.some(s=>s.name===name)))return;
+    if(!await assignOrders([changeSupOrder.id],name))return;
+    setShowChangeSup(false);setChangeSupOrder(null);
+    showT(name?(rtl?"تم تغيير المورد":"Supplier changed"):(rtl?"تمت إزالة المورد":"Supplier removed"));
+  };
+  const saveRoster=async()=>{
+    if(!can("suppliers")||!editAssignedSup)return;
+    const name=editAssignedSup.name;
+    const picked=new Set(editAssignedSelected);
+    const add=orders.filter(o=>!o.supplier&&picked.has(o.id)).map(o=>o.id);
+    const remove=orders.filter(o=>o.supplier===name&&!picked.has(o.id)).map(o=>o.id);
+    if(add.length&&!await assignOrders(add,name))return;
+    if(remove.length&&!await assignOrders(remove,""))return;
+    setShowEditAssigned(false);setEditAssignedSup(null);
+    showT(rtl?"تم تحديث الطلبات!":"Orders updated!");
   };
 
   // ── User actions
@@ -1191,7 +1254,7 @@ export default function App(){
     const ff=rtl?"Tajawal,Cairo,":"Inter,";
     const w=window.open("","_blank","width=900,height=900");
     if(!w){showT(rtl?"اسمح بالنوافذ المنبثقة لفتح التقرير":"Allow pop-ups to open the report","error");return;}
-    let body="";
+    let body;
     if(isReport){
       const sT=data.reduce((s,o)=>s+o.total,0),sP=data.reduce((s,o)=>s+o.paid,0);
       const totalJackets=data.reduce((sum,order)=>sum+(Number(order.jackets)||0),0);
@@ -1206,228 +1269,100 @@ export default function App(){
     w.document.close();
   };
 
-  const viewOrderRow=useUIEvent(o=>{setSelected(o);setPage("detail");});
+  const viewOrderRow=useUIEvent(o=>{setSelectedOrderIds([]);setSelected(o);setPage("detail");});
   const payOrderRow=useUIEvent(openPaymentModal);
   const urgentOrderRow=useUIEvent(toggleUrgent);
   const deleteOrderRow=useUIEvent(o=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);});
   const selectedOrderIdSet=useMemo(()=>new Set(selectedOrderIds),[selectedOrderIds]);
 
-  const dm=dark,bgP=dm?"#0F1629":C.bg,bgS=dm?"#0A0F1E":C.navyMid,bgC=dm?"#1A2744":C.white,tp=dm?"#F1F5F9":C.text,tm=dm?"#94A3B8":C.textMid,bc=dm?"#2A3F66":C.border;
+  const dm=dark,bgP=dm?"#0F1629":C.bg,bgC=dm?"#1A2744":C.white,tp=dm?"#F1F5F9":C.text,tm=dm?"#94A3B8":C.textMid,bc=dm?"#2A3F66":C.border;
   const IS={padding:"9px 12px",borderRadius:8,border:"1px solid "+bc,background:bgC,color:tp,fontSize:13,width:"100%",boxSizing:"border-box"};
-  const NI=(id,icon,label,hidden)=>hidden?null:(
-    <button key={id} data-nav={id} aria-current={page===id?"page":undefined} onClick={()=>{setPage(id);setMobileNav(false);}} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",borderRadius:8,width:"100%",border:"none",cursor:"pointer",flexDirection:rtl?"row-reverse":"row",background:page===id?"rgba(224,94,92,0.18)":"transparent",color:page===id?"#E05E5C":"rgba(255,255,255,0.75)",fontWeight:page===id?700:500,fontSize:14,textAlign:rtl?"right":"left"}}>
-      <span>{icon}</span>{label}
-    </button>
-  );
+  const mainRef=useRef(null);
+  useEffect(()=>{
+    document.documentElement.lang=lang;
+    document.documentElement.dir=dir;
+  },[lang,dir]);
+  useEffect(()=>{mainRef.current?.scrollTo(0,0);},[page]);
+  const toggleLanguage=()=>{setLang(l=>l==="en"?"ar":"en");setLoginErr("");};
+  const openOrders=({status,stages,supplier,active,outstanding=false,query=""}={})=>{
+    if(!can("orders"))return;
+    setFStatus(active?statusOptions.map(o=>o.value).filter(id=>id!==12):stages|| (status?[status]:[]));
+    setFSup(supplier?[supplier]:[]);
+    setSearch(query);setUrgentOnly(false);setDueOnly(outstanding);setOrdersPage(1);setSelectedOrderIds([]);setPage("orders");
+  };
 
-  // ── LOADING SCREEN
-  if(loading){
-    return(
-      <div style={{minHeight:"100dvh",background:"#0F1629",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"Inter,system-ui,sans-serif"}}>
-        <div style={{textAlign:"center"}}>
-          <div style={{fontSize:32,fontWeight:900,color:"#E05E5C",letterSpacing:2,marginBottom:16}}>THAWB</div>
-          <div style={{color:"#94A3B8",fontSize:14}}>Loading...</div>
-        </div>
-      </div>
-    );
+  if(loading || loadError)return <div className="portal-load" role={loadError?"alert":"status"}>
+    <Brand/>
+    {loadError?<><p>{loadError}</p><button className="btn solid" onClick={()=>setLoadAttempt(value=>value+1)}>إعادة المحاولة / Retry</button></>:<div className="load-thread" aria-label={rtl?"جارٍ التحميل":"Loading"}/>}
+  </div>;
+
+  if(!currentUser)return <SignIn rtl={rtl} toggle={toggleLanguage} email={loginEmail} setEmail={setLoginEmail}
+    password={loginPass} setPassword={setLoginPass} error={loginErr} login={doLogin}/>;
+
+  const sections=[
+    [rtl?"العمليات":"Operations",[
+      ["dashboard",t.dashboard],["orders",t.orders],["errors",rtl?"أخطاء الجاكيتات":"Jacket Errors"],
+      ["refunds",rtl?"التعويضات":"Refunds"],["suppliers",t.suppliers]]],
+    [rtl?"المالية":"Finance",[
+      ["reports",t.reports],["documents",rtl?"الفواتير وعروض الأسعار":"Invoices & Quotations"],
+      ["expenses",rtl?"المصاريف":"Expenses"],["accounts",rtl?"الحسابات":"Accounts"]]],
+    [rtl?"الإدارة":"Administration",[["users",t.users],["settings",rtl?"الإعدادات":"Settings"]]]
+  ];
+  const signOut=()=>{
+    setCurrentUser(null);setSelected(null);setSelectedOrderIds([]);setSearch("");setToast(null);setLoginPass("");setLoginEmail("");setLoginErr("");
+    try{localStorage.removeItem("thawb_user_id");}catch{/* Storage may be unavailable. */}
+  };
+
+
+  const create=can("orders")?()=>setShowNew(true):null
+  const go=id=>{if(can(id)){setSelectedOrderIds([]);setPage(id)}}
+  const apply=({statuses,suppliers,urgentOnly,dueOnly})=>{
+    setDueOnly(dueOnly);
+    setFStatus(statuses);setFSup(suppliers);setUrgentOnly(urgentOnly);setOrdersPage(1);setSelectedOrderIds([])
   }
-
-  if(loadError)return <div role="alert" style={{padding:32,textAlign:"center"}}><p>{loadError}</p><button onClick={()=>setLoadAttempt(value=>value+1)}>إعادة المحاولة / Retry</button></div>;
-
-  // ── LOGIN SCREEN
-  if(!currentUser){
-    return(
-      <div className="login-screen" style={{minHeight:"100dvh",background:"#0F1629",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"Inter,system-ui,sans-serif"}}>
-        <div style={{background:"#1A2744",borderRadius:16,padding:40,width:360,maxWidth:"90vw",border:"1px solid #2A3F66"}}>
-          <div style={{textAlign:"center",marginBottom:28}}>
-            <span className="thawb-brand-logo thawb-brand-logo--login"><img src="/thawb-logo.png" alt="THAWB logo" width="104" height="104" decoding="async"/></span>
-            <div style={{fontSize:13,color:"#94A3B8",marginTop:4}}>Order Management System</div>
-          </div>
-          {loginErr&&<div style={{background:"#FEF2F2",border:"1px solid #FCA5A5",borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:13,color:"#E05E5C"}}>{loginErr}</div>}
-          <div style={{display:"flex",flexDirection:"column",gap:14}}>
-            <div>
-              <label style={{display:"block",fontSize:12,fontWeight:600,color:"#94A3B8",marginBottom:5}}>Email</label>
-              <input value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="your@email.com" style={{width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid #2A3F66",background:"#0F1629",color:"#F1F5F9",fontSize:13,boxSizing:"border-box"}} onKeyDown={e=>e.key==="Enter"&&doLogin()}/>
-            </div>
-            <div>
-              <label style={{display:"block",fontSize:12,fontWeight:600,color:"#94A3B8",marginBottom:5}}>Password</label>
-              <input type="password" value={loginPass} onChange={e=>setLoginPass(e.target.value)} placeholder="••••••••" style={{width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid #2A3F66",background:"#0F1629",color:"#F1F5F9",fontSize:13,boxSizing:"border-box"}} onKeyDown={e=>e.key==="Enter"&&doLogin()}/>
-            </div>
-            <button onClick={doLogin} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"12px",fontWeight:800,cursor:"pointer",fontSize:15,marginTop:4}}>Login →</button>
-            <InstallApp rtl={rtl}/>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  const beginAssign=(ids=[])=>{setAssignSelected(ids);setAssignSup("");setShowAssign(true)}
+  const changeVendor=o=>{setChangeSupOrder(o);setShowChangeSup(true)}
+  const errorMsg=toast?.type==="error"?toast.msg:""
   return(
-    <div className="app-layout" data-theme="clear" data-dark={dark} onKeyDown={handleEnterSubmit} dir={dir} style={{display:"flex",height:"100dvh",fontFamily:"Inter,system-ui,sans-serif",background:bgP,color:tp,direction:dir}}>
-      {mobileNav&&<div className="mobile-overlay" onClick={()=>setMobileNav(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:40}}/>}
-      <aside className={`app-sidebar${mobileNav?" sidebar-open":""}`} style={{width:220,background:bgS,display:"flex",flexDirection:"column",padding:"20px 12px",gap:4,flexShrink:0,order:rtl?1:0}}>
-        <div style={{padding:"8px 4px 24px",borderBottom:"1px solid rgba(255,255,255,0.1)",marginBottom:8}}>
-          <span className="thawb-brand-logo"><img src="/thawb-logo.png" alt={rtl?"شعار ثوب":"THAWB logo"} width="88" height="88" decoding="async"/></span>
-          <div style={{fontSize:11,color:"rgba(255,255,255,0.5)"}}>{t.brandSub}</div>
-        </div>
-        {NI("dashboard","📊",t.dashboard,!can("dashboard"))}
-        {NI("orders","📋",t.orders,!can("orders"))}
-        {NI("errors","🔧",rtl?"أخطاء الجاكيتات":"Jacket Errors",!can("errors"))}
-        {NI("refunds","↩️",rtl?"التعويضات":"Refunds",!can("refunds"))}
-        {NI("suppliers","🏭",t.suppliers,!can("suppliers"))}
-        {NI("reports","📈",t.reports,!can("reports"))}
-        {NI("documents","📄","Invoices & Quotations",!can("documents"))}
-        {NI("users","👥",t.users,!can("users"))}
-        {can("expenses")&&NI("expenses","💸",rtl?"المصاريف":"Expenses")}
-        {can("accounts")&&NI("accounts","🧮",rtl?"الحسابات":"Accounts")}
-        {can("settings")&&NI("settings","⚙️",rtl?"الإعدادات":"Settings")}
-        <div style={{marginTop:"auto",borderTop:"1px solid rgba(255,255,255,0.1)",paddingTop:12,display:"flex",flexDirection:"column",gap:4}}>
-          <InstallApp rtl={rtl}/>
-          <button onClick={()=>setLang(l=>l==="en"?"ar":"en")} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 16px",border:"none",cursor:"pointer",background:"rgba(255,255,255,0.08)",borderRadius:8,color:"#fff",fontSize:13,fontWeight:700}}>🌐 {lang==="en"?"العربية":"English"}</button>
-          <button onClick={()=>setDark(!dm)} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 16px",border:"none",cursor:"pointer",background:"transparent",color:"rgba(255,255,255,0.6)",fontSize:13}}>{dm?"☀️":"🌙"} {dm?t.lightMode:t.darkMode}</button>
-          <button onClick={()=>{setCurrentUser(null);try{localStorage.removeItem("thawb_user_id");}catch(e){}}} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 16px",border:"none",cursor:"pointer",background:"transparent",color:"rgba(255,255,255,0.4)",fontSize:12}}>🚪 {rtl?"خروج":"Logout"}</button>
-          <div style={{fontSize:11,color:"rgba(255,255,255,0.3)",padding:"4px 16px"}}>{currentUser.name}</div>
-        </div>
-      </aside>
-
-      <main className="app-main" style={{flex:1,overflow:"auto",padding:"28px 32px"}}>
-        <button className="mobile-menu-btn" onClick={()=>setMobileNav(true)} style={{display:"none",position:"fixed",top:12,left:rtl?"auto":12,right:rtl?12:"auto",zIndex:30,background:bgS,border:"none",borderRadius:8,padding:"10px 14px",cursor:"pointer",color:"#fff",fontSize:18}}>☰</button>
-        {toast&&<div style={{position:"fixed",top:20,right:20,zIndex:999,background:toast.type==="error"?"#E05E5C":"#2D7A4F",color:"#fff",padding:"12px 20px",borderRadius:10,fontWeight:600,boxShadow:"0 4px 20px rgba(0,0,0,.3)"}}>{toast.type==="error"?"⚠️ ":"✓ "}{toast.msg}</div>}
-
-        {can("documents")&&<div style={{display:page==="documents"?"block":"none"}}><BusinessDocuments currentUser={currentUser} dark={dark}/></div>}
-
-        {/* DASHBOARD */}
-        {page==="dashboard"&&can("dashboard")&&<div>
-          <div className="ui-page-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:28}}>
-            <div><h1 style={{fontSize:24,fontWeight:800,margin:0}}>{t.dashboard}</h1><p style={{margin:0,color:tm,fontSize:14}}>{rtl?"مرحباً،":"Welcome,"} {currentUser.name}</p></div>
-            {can("orders")&&<button onClick={()=>setShowNew(true)} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"10px 20px",fontWeight:700,cursor:"pointer"}}>{t.newOrder}</button>}
-          </div>
-          <div className="stats-row" style={{display:"flex",gap:16,flexWrap:"wrap",marginBottom:24}}>
-            {[{l:t.totalOrders,v:orders.length,i:"📦",c:"#202F4D"},...(can("financialSummary")?[{l:t.totalSales,v:fmt(totSales),i:"💰",c:"#202F4D"},{l:t.collected,v:fmt(totPaid),i:"✅",c:"#2D7A4F"},{l:t.outstanding,v:fmt(totSales-totPaid),i:"⏳",c:"#E05E5C"}]:[])].map(s=>(
-              <div key={s.l} className="ui-stat" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:"20px 24px",flex:1,minWidth:150}}>
-                <div className="ui-stat-label"><span className="ui-stat-icon"><UIIcon name={s.i==="📦"?"orders":s.i==="💰"?"accounts":s.i==="✅"?"reports":"refunds"}/></span><span>{s.l}</span></div>
-                <div style={{fontSize:26,fontWeight:800,color:s.c}}><bdi>{s.v}</bdi></div><span className="ui-stat-stitch" aria-hidden="true"/>
-              </div>
-            ))}
-          </div>
-          <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:24}}>
-            <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-              <h3 style={{margin:"0 0 14px",fontSize:14,fontWeight:700}}>{t.ordersByStatus}</h3>
-              {[...Array(13)].map((_,i)=>{const cnt=orders.filter(o=>o.status===i+1).length;if(!cnt)return null;const s=sc(i+1);return <div key={i} className="ui-status-row" style={{"--share":(cnt/Math.max(1,orders.length)*100)+"%","--status-color":s.color,display:"flex",justifyContent:"space-between",alignItems:"center",padding:"5px 0",borderBottom:"1px solid "+bc}}><span style={{fontSize:12,color:s.color,fontWeight:600}}>{t.statuses[i]}</span><span style={{background:s.bg,color:s.color,borderRadius:12,padding:"2px 10px",fontSize:12,fontWeight:700}}>{cnt}</span></div>;})}
-            </div>
-            <div style={{display:"flex",flexDirection:"column",gap:14}}>
-              <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <h3 style={{margin:"0 0 10px",fontSize:14,fontWeight:700}}>{t.recentOrders}</h3>
-                {[...orders].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4).map(o=>(
-                  <div key={o.id} className="ui-recent-row" role="button" tabIndex={0} onClick={()=>{if(can("orders")){setSelected(o);setPage("detail");}}} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid "+bc,cursor:"pointer"}}>
-                    <div><div style={{fontSize:13,fontWeight:600}}>{o.customer||o.phone}</div><div style={{fontSize:11,color:tm}}>{o.id}</div></div>
-                    <Badge label={sl(o.status)} color={sc(o.status).color} background={sc(o.status).bg}/>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-            <h3 style={{margin:"0 0 14px",fontSize:14,fontWeight:700}}>{t.supplierWorkload}</h3>
-            <div style={{display:"flex",gap:14,flexWrap:"wrap"}}>
-              {suppliers.map(s=>{const a=orders.filter(o=>o.supplier===s.name&&o.status!==12).length;return <div key={s.id} style={{flex:1,minWidth:120,background:C.slateLight,borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:13,fontWeight:700,marginBottom:4}}>{s.name}</div><div style={{fontSize:22,fontWeight:800,color:"#202F4D"}}>{a}</div><div style={{fontSize:11,color:C.slate}}>{t.activeOrders}</div></div>;})}
-              {suppliers.length===0&&<p style={{color:tm,fontSize:13}}>{t.noSuppliersYet}</p>}
-            </div>
-          </div>
-        </div>}
-
-        {/* ORDERS */}
-        {page==="orders"&&<div>
-          <div className="ui-page-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:10}}>
-            <h1 style={{fontSize:22,fontWeight:800,margin:0}}>{t.allOrders}</h1>
-            <div style={{display:"flex",gap:10}}>
-              {warehouseOrders.length>0&&<button className="label-print-action" onClick={()=>openLabelPrint(warehouseOrders)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:"pointer"}}>🏷️ {rtl?`طباعة ليبلات المخزن (${warehouseOrders.length})`:`Print Warehouse Labels (${warehouseOrders.length})`}</button>}
-              {warehouseOrders.length>0&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(warehouseOrders)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}>⬇️ {savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?`حفظ ملف PDF ‏4×6 (${warehouseOrders.length})`:`Save 4×6 PDF (${warehouseOrders.length})`)}</button>}
-              {can("orders")&&<button onClick={()=>setShowImport(true)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer"}}>📥 {rtl?"استيراد Excel":"Import Excel"}</button>}
-              {can("orders")&&<button onClick={()=>setShowNew(true)} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer"}}>{t.newOrder}</button>}
-            </div>
-          </div>
-          <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap",alignItems:"center"}}>
-            <input value={search} onChange={e=>{setSearch(e.target.value);setOrdersPage(1);}} placeholder={t.searchPlaceholder} style={{...IS,minWidth:220,width:"auto"}}/>
-            <MultiFilter label={t.status} allLabel={t.allStatuses} selected={fStatus} onChange={value=>{setFStatus(value);setOrdersPage(1);}} options={statusOptions} style={{...IS,width:"auto"}} />
-            <MultiFilter label={t.supplier} allLabel={t.allSuppliers} selected={fSup} onChange={value=>{setFSup(value);setOrdersPage(1);}} options={supplierOptions} style={{...IS,width:"auto"}} />
-            <button onClick={()=>{setUrgentOnly(p=>!p);setOrdersPage(1);}} style={{background:urgentOnly?"#FFF7ED":"transparent",border:"2px solid "+(urgentOnly?"#F97316":bc),borderRadius:8,padding:"7px 14px",cursor:"pointer",color:urgentOnly?"#F97316":tm,fontWeight:urgentOnly?800:500,fontSize:13,display:"flex",alignItems:"center",gap:6}}>
-              ⚡ {rtl?"المستعجلة":"Urgent"}
-              {orders.filter(o=>o.isUrgent).length>0&&<span style={{background:"#F97316",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:11,fontWeight:800}}>{orders.filter(o=>o.isUrgent).length}</span>}
-            </button>
-            <span style={{alignSelf:"center",fontSize:13,color:tm}}>{filtOrd.length} {t.ordersFound}</span>
-          </div>
-          {selectedOrderIds.length>0&&<div style={{background:"#EEF2FF",border:"1px solid #6366F1",borderRadius:10,padding:"10px 16px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:10}}>
-            <span style={{fontSize:13,fontWeight:700,color:"#6366F1"}}>{rtl?`${selectedOrderIds.length} طلب محدد`:`${selectedOrderIds.length} orders selected`}</span>
-            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {can("suppliers")&&<button onClick={()=>{setAssignSelected(selectedOrderIds);setShowAssign(true);}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:700,cursor:"pointer"}}>🏭 {rtl?"إسناد لمورد":"Assign Supplier"}</button>}
-              {can("orders")&&<button onClick={()=>setShowBulkActions(true)} style={{background:"#0EA5E9",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:700,cursor:"pointer"}}>🔄 {rtl?"تغيير الحالة":"Change Status"}</button>}
-              {orders.some(o=>selectedOrderIds.includes(o.id)&&o.status===10)&&<button className="label-print-action" onClick={()=>openLabelPrint(orders.filter(o=>selectedOrderIds.includes(o.id)&&o.status===10))} style={{background:"#111827",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:"pointer"}}>🏷️ {rtl?"طباعة ليبل المحدد":"Print Selected Labels"}</button>}
-              {orders.some(o=>selectedOrderIds.includes(o.id)&&o.status===10)&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(orders.filter(o=>selectedOrderIds.includes(o.id)&&o.status===10))} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}>⬇️ {rtl?"حفظ المحدد PDF ‏4×6":"Save Selected 4×6 PDF"}</button>}
-              {can("deleteOrders")&&<button onClick={async()=>{if(!window.confirm(rtl?`حذف ${selectedOrderIds.length} طلب؟ لا يمكن التراجع.`:`Delete ${selectedOrderIds.length} orders? Cannot be undone.`))return;try{await supabase.from("orders").delete().in("id",selectedOrderIds);}catch(e){}setOrders(prev=>prev.filter(o=>!selectedOrderIds.includes(o.id)));setSelectedOrderIds([]);showT(rtl?"تم الحذف!":"Deleted!");}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:700,cursor:"pointer"}}>🗑 {rtl?"حذف":"Delete"}</button>}
-              <button onClick={()=>setSelectedOrderIds([])} style={{background:"transparent",border:"1px solid #6366F1",color:"#6366F1",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:600,cursor:"pointer"}}>✕ {rtl?"إلغاء التحديد":"Clear"}</button>
-            </div>
-          </div>}
-          <div className="ui-panel ui-table-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,overflow:"hidden"}}>
-            <div style={{overflowX:"auto"}}>
-              <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-                <thead><tr style={{background:dm?"#1A2744":C.slateLight}}>
-                  <th style={{padding:"12px 14px",width:36}}><input type="checkbox" checked={filtOrd.length>0&&selectedOrderIds.length===filtOrd.length} onChange={e=>setSelectedOrderIds(e.target.checked?filtOrd.map(o=>o.id):[])} style={{width:16,height:16,cursor:"pointer"}}/></th>
-                  {[t.orderNum,t.customer,t.phone,t.date,t.jackets,t.extrasShort,t.total,t.paid,t.balance,t.status,t.supplier,t.deliveryArea,t.deliveryPayment,t.actions].map(h=><th key={h} style={{padding:"12px 14px",textAlign:"left",fontWeight:700,fontSize:11,textTransform:"uppercase",color:tm,whiteSpace:"nowrap"}}>{h}</th>)}
-                </tr></thead>
-                <tbody>
-                  {orderResults.rows.length===0&&<tr><td colSpan={15} style={{padding:24,textAlign:"center",color:tm}}>{rtl?"لا توجد طلبات مطابقة للفلاتر":"No orders found for these filters"}</td></tr>}
-                  {orderResults.rows.map((o,i)=><OrderRow key={o.id} o={o} i={i}
-                    selected={selectedOrderIdSet.has(o.id)} bc={bc} tm={tm} t={t} rtl={rtl}
-                    label={sl(o.status)} badgeColor={sc(o.status).color} badgeBackground={sc(o.status).bg}
-                    deliveryLabel={deliveryText(o)} navyLight={C.navyLight} greenLight={C.greenLight} fmt={fmt}
-                    canPay={can("payments")} canEdit={can("orders")} canDelete={can("deleteOrders")}
-                    onView={viewOrderRow} onPay={payOrderRow} onUrgent={urgentOrderRow} onDelete={deleteOrderRow}
-                    onSelectionChange={setSelectedOrderIds}/>)}
-                </tbody>
-              </table>
-            </div>
-            <ResultPagination {...orderResults} onChange={setOrdersPage} rtl={rtl}/>
-          </div>
-        </div>}
-
-        {/* ORDER DETAIL */}
+    <div className="atelier" data-page={page} data-dark={dark} data-fold={collapsed} dir={dir} onKeyDown={handleEnterSubmit}>
+      <Navigation {...{page,t,rtl,sections,go,can,orders,refunds,create,openOrders,collapsed}}
+        user={currentUser} logout={signOut} dark={dark} toggleDark={()=>setDark(!dark)}
+        toggle={toggleLanguage} season={settings.cycleLabel} view={viewOrderRow} collapse={()=>collapse(!collapsed)}/>
+      {toast&&<div role="status" className={"notice "+toast.type}>{toast.type!=="error"&&<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" pathLength="1"/><path d="m7.9 13.5 3.2 3.1 7-7.1" pathLength="1"/></svg>}{toast.msg}</div>}
+      <main className="canvas" ref={mainRef}>
+        <div className="content">
+        {can("documents")&&<div hidden={page!=="documents"}><Module name="papers"><BusinessDocuments currentUser={currentUser} dark={dark}/></Module></div>}
+        {page==="dashboard"&&can("dashboard")&&<Overview {...{t,rtl,orders,suppliers,go,can,create}} financial={can("financialSummary")} sales={totSales} paid={totPaid} open={can("orders")?openOrders:null} view={can("orders")?viewOrderRow:null}/>}
+        {page==="orders"&&can("orders")&&<OrderDesk {...{t,rtl,can,orders,suppliers,sort,apply}}
+          filters={{statuses:fStatus,suppliers:fSup,urgentOnly,dueOnly}} query={search} search={q=>{setSearch(q);setOrdersPage(1);setSelectedOrderIds([])}}
+          result={orderResults} filtered={filtOrd} changeSort={s=>{changeSort(s);setOrdersPage(1)}}
+          selected={selectedOrderIds} select={setSelectedOrderIds} changePage={p=>{setOrdersPage(p);mainRef.current?.scrollTo(0,0)}}
+          actions={{view:viewOrderRow,pay:payOrderRow,urgent:urgentOrderRow,remove:deleteOrderRow,create,update:updSt,
+            bulk:()=>setShowBulkActions(true),assign:()=>beginAssign(selectedOrderIds)}}
+          tools={<> {warehouseOrders.length>0&&<button className="label-print-action" onClick={()=>openLabelPrint(warehouseOrders)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/>{rtl?`طباعة ليبلات المخزن (${warehouseOrders.length})`:`Print Warehouse Labels (${warehouseOrders.length})`}</button>}
+              {warehouseOrders.length>0&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(warehouseOrders)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/>{savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?`حفظ ملف PDF ‏4×6 (${warehouseOrders.length})`:`Save 4×6 PDF (${warehouseOrders.length})`)}</button>}
+              {can("orders")&&<button onClick={()=>setShowImport(true)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer"}}><UIIcon name="upload"/>{rtl?"استيراد Excel":"Import Excel"}</button>}
+               </>} batch={<> {orders.some(o=>selectedOrderIds.includes(o.id)&&o.status===10)&&<button className="label-print-action" onClick={()=>openLabelPrint(orders.filter(o=>selectedOrderIds.includes(o.id)&&o.status===10))} style={{background:"#111827",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/> {rtl?"طباعة ليبل المحدد":"Print Selected Labels"}</button>}
+              {orders.some(o=>selectedOrderIds.includes(o.id)&&o.status===10)&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(orders.filter(o=>selectedOrderIds.includes(o.id)&&o.status===10))} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/> {rtl?"حفظ المحدد PDF ‏4×6":"Save Selected 4×6 PDF"}</button>}
+              {can("deleteOrders")&&<button className="batch-delete" onClick={deleteSelected} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:700,cursor:"pointer"}}><UIIcon name="trash"/> {rtl?"حذف":"Delete"}</button>}
+               </>}/>}
         {page==="detail"&&selected&&(()=>{
           const o=orders.find(x=>x.id===selected.id)||selected;
-          return <div>
-            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24,flexWrap:"wrap"}}>
-              <button onClick={()=>setPage("orders")} style={{background:"transparent",border:"1px solid "+bc,borderRadius:8,padding:"7px 14px",cursor:"pointer",color:tp,fontSize:13}}>← {t.back}</button>
-              <h1 style={{fontSize:22,fontWeight:800,margin:0,flex:1}}>{rtl?"الطلب":"Order"} {o.id}{o.isUrgent&&<span style={{marginRight:8,marginLeft:8,fontSize:18}}>⚡</span>}</h1>
-              <Badge label={sl(o.status)} color={sc(o.status).color} background={sc(o.status).bg}/>
-              {can("orders")&&<button onClick={()=>toggleUrgent(o)} style={{background:o.isUrgent?"#FFF7ED":"transparent",border:"2px solid "+(o.isUrgent?"#F97316":bc),borderRadius:8,padding:"8px 16px",fontWeight:800,cursor:"pointer",color:o.isUrgent?"#F97316":tm,fontSize:13}}>
-                ⚡ {o.isUrgent?(rtl?"إلغاء المستعجل":"Remove Urgent"):(rtl?"تعليم مستعجل":"Mark Urgent")}
+          return <Detail {...{o,t,rtl,can}} back={()=>setPage(can("orders")?"orders":"suppliers")} pay={()=>openPaymentModal(o)} update={updSt} changeVendor={()=>changeVendor(o)} tools={<>{can("orders")&&<button onClick={()=>toggleUrgent(o)} style={{background:o.isUrgent?"#FFF7ED":"transparent",border:"2px solid "+(o.isUrgent?"#F97316":bc),borderRadius:8,padding:"8px 16px",fontWeight:800,cursor:"pointer",color:o.isUrgent?"#F97316":tm,fontSize:13}}>
+                <UIIcon name="bolt"/> {o.isUrgent?(rtl?"إلغاء المستعجل":"Remove Urgent"):(rtl?"تعليم مستعجل":"Mark Urgent")}
               </button>}
-              {can("errors")&&<button onClick={()=>{setNewErrorOrderId(o.id);setShowNewError(true);}} style={{background:"#FEF2F2",color:"#DC2626",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}>🔧 {rtl?"تسجيل خطأ":"Log Error"}</button>}
-              {can("refunds")&&<button onClick={()=>openRefundRequest(o.id)} style={{background:"#FFF7ED",color:"#9A3412",border:"1px solid #FDBA74",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}>↩️ {rtl?"طلب تعويض":"Refund Request"}</button>}
-              <button onClick={()=>{setPrintO(o);setShowPrint(true);}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:700,cursor:"pointer"}}>🖨️ {t.printOrder}</button>
-              {o.status===10&&<button className="label-print-action" onClick={()=>openLabelPrint(o)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:800,cursor:"pointer"}}>🏷️ {rtl?"طباعة ليبل الأوردر":"Print Order Label"}</button>}
-              {o.status===10&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(o)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}>⬇️ {savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?"حفظ ملف PDF ‏4×6":"Save 4×6 PDF")}</button>}
-              {can("orders")&&<button onClick={()=>{setEditOrderTarget(o);setEditOrderForm({date:o.date,customer:o.customer||"",phone:o.phone,jackets:String(o.jackets),total:String(o.total),extras:String(o.extras||0),deliveryPaid:o.deliveryPaid!==false,deliveryArea:o.deliveryArea||"",orderType:o.orderType||""});setShowEditOrder(true);}} style={{background:C.slateLight,color:tp,border:"1px solid "+bc,borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}>✏️ {rtl?"تعديل":"Edit"}</button>}
-              {can("renumberOrders")&&<button onClick={()=>{const info=extractOrderNum(o.id);setRenumberTarget(o);setRenumberValue(info?String(info.numVal):"");setShowRenumber(true);}} style={{background:"#FFF7ED",color:"#92400E",border:"1px solid #FDE68A",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}>🔢 {rtl?"تعديل الرقم":"Renumber"}</button>}
-              {can("deleteOrders")&&<button onClick={()=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}>🗑 {t.deleteOrder}</button>}
-            </div>
-            <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20,marginBottom:20,overflowX:"auto"}}>
-              <h3 style={{margin:"0 0 14px",fontSize:13,fontWeight:700}}>{t.productionPipeline}</h3>
-              <div style={{display:"flex",gap:0,alignItems:"center"}}>
-                {t.statuses.map((sl2,i)=>{
-                  const sid=i+1,act=o.status===sid,done=o.status>sid,s2=sc(sid);
-                  return <div key={sid} style={{display:"flex",alignItems:"center"}}>
-                    <button onClick={()=>can("orders")&&updSt(o.id,sid)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"6px 8px",borderRadius:6,border:"none",cursor:can("orders")?"pointer":"default",background:act?s2.color:done?s2.bg:"transparent",minWidth:72}}>
-                      <div style={{width:10,height:10,borderRadius:"50%",background:act?"#fff":done?s2.color:C.border}}/>
-                      <span style={{fontSize:9,fontWeight:act?800:500,color:act?"#fff":done?s2.color:C.slate,textAlign:"center",lineHeight:1.2}}>{sl2}</span>
-                    </button>
-                    {i<10&&<div style={{width:12,height:2,background:done?s2.color:C.border,flexShrink:0}}/>}
-                  </div>;
-                })}
-              </div>
-            </div>
+              {can("errors")&&<button onClick={()=>{setNewErrorOrderId(o.id);setShowNewError(true);}} style={{background:"#FEF2F2",color:"#DC2626",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="errors"/> {rtl?"تسجيل خطأ":"Log Error"}</button>}
+              {can("refunds")&&<button onClick={()=>openRefundRequest(o.id)} style={{background:"#FFF7ED",color:"#9A3412",border:"1px solid #FDBA74",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="refunds"/> {rtl?"طلب تعويض":"Refund Request"}</button>}
+              <button onClick={()=>{setPrintO(o);setShowPrint(true);}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:700,cursor:"pointer"}}><UIIcon name="documents"/> {t.printOrder}</button>
+              {o.status===10&&<button className="label-print-action" onClick={()=>openLabelPrint(o)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/> {rtl?"طباعة ليبل الأوردر":"Print Order Label"}</button>}
+              {o.status===10&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(o)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/> {savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?"حفظ ملف PDF ‏4×6":"Save 4×6 PDF")}</button>}
+              {can("orders")&&<button onClick={()=>{setEditOrderTarget(o);setEditOrderForm({date:o.date,customer:o.customer||"",phone:o.phone,jackets:String(o.jackets),total:String(o.total),extras:String(o.extras||0),deliveryPaid:o.deliveryPaid!==false,deliveryArea:o.deliveryArea||"",orderType:o.orderType||""});setShowEditOrder(true);}} style={{background:C.slateLight,color:tp,border:"1px solid "+bc,borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="orders"/> {rtl?"تعديل":"Edit"}</button>}
+              {can("renumberOrders")&&<button onClick={()=>{const info=extractOrderNum(o.id);setRenumberTarget(o);setRenumberValue(info?String(info.numVal):"");setShowRenumber(true);}} style={{background:"#FFF7ED",color:"#92400E",border:"1px solid #FDE68A",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="accounts"/> {rtl?"تعديل الرقم":"Renumber"}</button>}
+              {can("deleteOrders")&&<button onClick={()=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="trash"/> {t.deleteOrder}</button>}</>}>
+
             <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <h3 style={{margin:"0 0 12px",fontSize:13,fontWeight:700}}>👤 {t.customerInfo}</h3>
+                <h3 style={{margin:"0 0 12px",fontSize:13,fontWeight:700}}><UIIcon name="users"/> {t.customerInfo}</h3>
                 {[[t.name,o.customer||"--"],[t.phone,o.phone],[t.orderDate,o.date],...(Number(o.status)===12?[]:[[rtl?"عمر الطلب":"Order age",orderAgeLabel(o.date,rtl)]]),[t.deliveryArea,o.deliveryArea||"--"],[t.deliveryPayment,deliveryText(o)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"5px 0"}}>
                     <span style={{fontSize:12,color:tm}}>{k}</span><span style={{fontSize:13,fontWeight:600}}>{v}</span>
@@ -1435,7 +1370,7 @@ export default function App(){
                 ))}
               </div>
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <h3 style={{margin:"0 0 12px",fontSize:13,fontWeight:700}}>💰 {t.financialSummary}</h3>
+                <h3 style={{margin:"0 0 12px",fontSize:13,fontWeight:700}}><UIIcon name="wallet"/> {t.financialSummary}</h3>
                 {[[t.jackets,o.jackets],[t.extras,o.extras||0],[rtl?"نوع الطلب":"Order Type",o.orderType?(rtl?ORDER_TYPES_AR[ORDER_TYPES_EN.indexOf(o.orderType)]:o.orderType):(rtl?"غير محدد":"Not set")],[t.total,fmt(o.total)],[t.paid,fmt(o.paid)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"5px 0"}}>
                     <span style={{fontSize:12,color:tm}}>{k}</span><span style={{fontSize:13,fontWeight:600}}>{v}</span>
@@ -1445,7 +1380,7 @@ export default function App(){
                   <span style={{fontSize:12,color:tm}}>{t.supplier}</span>
                   <div style={{display:"flex",alignItems:"center",gap:8}}>
                     <span style={{fontSize:13,fontWeight:600,color:o.supplier?"#202F4D":tm}}>{o.supplier||t.unassigned}</span>
-                    {can("suppliers")&&<button onClick={()=>{setChangeSupOrder(o);setShowChangeSup(true);}} style={{background:C.slateLight,border:"none",borderRadius:6,padding:"3px 8px",cursor:"pointer",fontSize:11,fontWeight:600,color:tp}}>✏️</button>}
+                    {can("suppliers")&&<button onClick={()=>{setChangeSupOrder(o);setShowChangeSup(true);}} style={{background:C.slateLight,border:"none",borderRadius:6,padding:"3px 8px",cursor:"pointer",fontSize:11,fontWeight:600,color:tp}}><UIIcon name="orders"/></button>}
                   </div>
                 </div>
                 {o.supplier&&(()=>{
@@ -1471,7 +1406,7 @@ export default function App(){
               </div>
             </div>
             <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-              <h3 style={{margin:"0 0 14px",fontSize:13,fontWeight:700}}>💳 {t.paymentHistory}</h3>
+              <h3 style={{margin:"0 0 14px",fontSize:13,fontWeight:700}}><UIIcon name="expenses"/> {t.paymentHistory}</h3>
               {o.payments.length===0?<p style={{color:tm,fontSize:13}}>{t.noPayments}</p>:
               <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
                 <thead><tr style={{background:C.slateLight}}>{["#",t.date,t.total,t.refNumber,t.recordedBy,t.notes,...(can("editPayments")?[rtl?"إجراءات":"Actions"]:[])].map(h=><th key={h} style={{padding:"8px 12px",textAlign:"left",fontWeight:700,fontSize:11,textTransform:"uppercase",color:C.slate}}>{h}</th>)}</tr></thead>
@@ -1495,8 +1430,8 @@ export default function App(){
                             <button onClick={()=>setEditPayIdx(null)} style={{background:"transparent",border:"1px solid "+bc,borderRadius:5,padding:"4px 8px",cursor:"pointer",fontSize:11,color:tm}}>✕</button>
                           </div>:
                           <div style={{display:"flex",gap:4}}>
-                            <button onClick={()=>{setEditPayIdx(i);setEditPayForm({amount:String(p.amount),date:p.date,ref:p.ref||"",note:p.note||""});}} style={{background:C.slateLight,border:"none",borderRadius:5,padding:"4px 8px",cursor:"pointer",fontSize:12}} title={rtl?"تعديل":"Edit"}>✏️</button>
-                            <button onClick={()=>deletePayment(o.id,i)} style={{background:"#FEF2F2",border:"none",borderRadius:5,padding:"4px 8px",cursor:"pointer",fontSize:12,color:"#E05E5C"}} title={rtl?"حذف":"Delete"}>🗑</button>
+                            <button onClick={()=>{setEditPayIdx(i);setEditPayForm({amount:String(p.amount),date:p.date,ref:p.ref||"",note:p.note||""});}} style={{background:C.slateLight,border:"none",borderRadius:5,padding:"4px 8px",cursor:"pointer",fontSize:12}} title={rtl?"تعديل":"Edit"}><UIIcon name="orders"/></button>
+                            <button onClick={()=>deletePayment(o.id,i)} style={{background:"#FEF2F2",border:"none",borderRadius:5,padding:"4px 8px",cursor:"pointer",fontSize:12,color:"#E05E5C"}} title={rtl?"حذف":"Delete"}><UIIcon name="trash"/></button>
                           </div>
                         }
                       </td>}
@@ -1510,7 +1445,7 @@ export default function App(){
               </table>}
             </div>
             {(o.history||[]).length>0&&<div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20,marginTop:16}}>
-              <h3 style={{margin:"0 0 14px",fontSize:13,fontWeight:700}}>📝 {rtl?"سجل التعديلات":"Edit History"}</h3>
+              <h3 style={{margin:"0 0 14px",fontSize:13,fontWeight:700}}><UIIcon name="orders"/> {rtl?"سجل التعديلات":"Edit History"}</h3>
               <div style={{display:"flex",flexDirection:"column",gap:8}}>
                 {[{date:o.date,type:"create",by:o.payments[0]?.by||"Admin",changes:rtl?"تم إنشاء الطلب":"Order created"},...(o.history||[])].map((h,i)=>(
                   <div key={i} style={{display:"flex",gap:12,padding:"8px 12px",background:i%2===0?C.slateLight:"transparent",borderRadius:8}}>
@@ -1522,61 +1457,21 @@ export default function App(){
                 ))}
               </div>
             </div>}
-          </div>;
-        })()}
 
-        {/* SUPPLIERS */}
-        {page==="suppliers"&&can("suppliers")&&<div>
-          <div className="ui-page-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:10}}>
-            <h1 style={{fontSize:22,fontWeight:800,margin:0}}>{t.suppliers}</h1>
-            <div style={{display:"flex",gap:10}}>
-              <button onClick={()=>setShowAssign(true)} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>📋 {t.assignOrders}</button>
-              {can("manageSuppliers")&&<button onClick={()=>{setEditSup(null);setSupForm({name:"",phone:"",spec:"",unitPrice:"",accountingSettings:{useSupplierRate:false,chargeExtras:false,extraLogoRate:""}});setShowAddSup(true);}} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>{t.addSupplier}</button>}
-            </div>
-          </div>
-          {suppliers.length===0&&<div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:40,textAlign:"center",color:tm}}>{t.noSuppliersYet}</div>}
-          <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
-            {suppliers.map(sup=>{
-              const supOrders=orders.filter(o=>o.supplier===sup.name);
-              const act=supOrders.filter(o=>o.status!==12);
-              const dlv=supOrders.filter(o=>o.status===12);
-              const dly=supOrders.filter(o=>o.status<9&&orderAgeDays(o.date)>30);
-              return <div key={sup.id} style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
-                  <div>
-                    <h3 style={{margin:"0 0 4px",fontSize:15,fontWeight:800}}>🏭 {sup.name}</h3>
-                    <div style={{fontSize:12,color:tm}}>{sup.phone} {sup.spec&&"· "+sup.spec}</div>
-                  </div>
-                  {can("manageSuppliers")&&<div style={{display:"flex",gap:6}}>
-                    <button onClick={()=>{setEditSup(sup);setSupForm({name:sup.name,phone:sup.phone,spec:sup.spec,unitPrice:sup.unitPrice??"",accountingSettings:{useSupplierRate:false,chargeExtras:false,extraLogoRate:"",...sup.accountingSettings}});setShowAddSup(true);}} style={{background:C.slateLight,border:"none",borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontWeight:600,color:tp}}>{t.editSupplier}</button>
-                    <button onClick={()=>deleteSup(sup.id)} style={{background:"#FEF2F2",border:"none",borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontWeight:600,color:"#E05E5C"}}>🗑</button>
-                  </div>}
-                </div>
-                <div style={{display:"flex",gap:10,marginBottom:14}}>
-                  {[[t.active,act.length,"#202F4D"],[t.deliv,dlv.length,"#2D7A4F"],[t.delayed,dly.length,"#E05E5C"]].map(([l,n,c])=>(
-                    <div key={l} style={{flex:1,textAlign:"center",background:C.slateLight,borderRadius:8,padding:10}}>
-                      <div style={{fontSize:18,fontWeight:800,color:c}}>{n}</div>
-                      <div style={{fontSize:11,color:C.slate}}>{l}</div>
-                    </div>
-                  ))}
-                </div>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                  <span style={{fontSize:12,fontWeight:600,color:tm}}>{t.activeOrdersLabel}</span>
-                  {can("suppliers")&&<button onClick={()=>{setEditAssignedSup(sup);setEditAssignedSelected(supOrders.map(o=>o.id));setShowEditAssigned(true);}} style={{background:C.slateLight,border:"none",borderRadius:6,padding:"4px 10px",cursor:"pointer",fontSize:11,fontWeight:600,color:tp}}>✏️ {rtl?"تعديل الطلبات":"Edit Orders"}</button>}
-                </div>
-                {act.length===0?<p style={{color:tm,fontSize:12}}>{t.noActiveOrders}</p>:act.map(o=>(
-                  <div key={o.id} className="ui-recent-row" role="button" tabIndex={0} onClick={()=>{setSelected(o);setPage("detail");}} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid "+bc,cursor:"pointer"}}>
-                    <span style={{fontWeight:600,fontSize:12,color:"#E05E5C"}}>{o.id}</span>
-                    <div style={{display:"flex",gap:8,alignItems:"center"}}>
-                      <span style={{fontSize:11,color:tm}}>{o.customer||o.phone}</span>
-                      <Badge label={sl(o.status)} color={sc(o.status).color} background={sc(o.status).bg}/>
-                    </div>
-                  </div>
-                ))}
-              </div>;
-            })}
-          </div>
-        </div>}
+          </Detail>
+        })()}
+        {page==="suppliers"&&can("suppliers")&&<Suppliers {...{t,rtl,suppliers,orders,can}} assign={()=>beginAssign()}
+          view={viewOrderRow} remove={deleteSup} edit={sup=>{
+            setEditSup(sup);setSupForm({name:sup?.name||"",phone:sup?.phone||"",spec:sup?.spec||"",unitPrice:sup?.unitPrice??"",
+              accountingSettings:{useSupplierRate:false,chargeExtras:false,extraLogoRate:"",...sup?.accountingSettings}})
+            setShowAddSup(true)
+          }} editList={(sup,rows)=>{setEditAssignedSup(sup);setEditAssignedSelected(rows.map(o=>o.id));setShowEditAssigned(true)}}/>}
+        {page==="users"&&can("users")&&<Team {...{rtl,t,users}} user={currentUser} remove={deleteUser} edit={u=>{
+          setEditUser(u);setUserForm(u?{name:u.name,email:u.email,role:u.role,pass:"",dashboard:u.dashboard!==false,perms:{...u.perms}}:
+            {name:"",email:"",role:"cs",pass:"",dashboard:can("dashboard"),perms:{orders:can("orders"),payments:can("payments"),reports:false,suppliers:false,users:false}})
+          setShowAddUser(true)
+        }}/>}
+        <Module name={page+"-page"}>
 
         {/* REFUNDS */}
         {page==="refunds"&&can("refunds")&&<RefundsPage orders={orders} refunds={refunds} setRefunds={setRefunds} currentUser={currentUser} rtl={rtl} onNewRequest={openRefundRequest}/>}
@@ -1586,13 +1481,16 @@ export default function App(){
           <div className="ui-page-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:10}}>
             <h1 style={{fontSize:22,fontWeight:800,margin:0}}>{t.reportsTitle}</h1>
             <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-              <button onClick={()=>setShowCols(s=>!s)} style={{background:showCols?C.navyLight:bgC,color:showCols?"#fff":tp,border:"1px solid "+bc,borderRadius:8,padding:"9px 16px",cursor:"pointer",fontWeight:600,fontSize:13}}>🔧 {t.columns} ({aCols.length})</button>
-              <button onClick={exportCSV} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontSize:13}}>📊 Excel/CSV</button>
-              <button onClick={()=>openPrint(rFilt,t.reportsTitle,true)} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontSize:13}}>🖨️ PDF</button>
+              <button onClick={()=>setShowCols(s=>!s)} style={{background:showCols?C.navyLight:bgC,color:showCols?"#fff":tp,border:"1px solid "+bc,borderRadius:8,padding:"9px 16px",cursor:"pointer",fontWeight:600,fontSize:13}}><UIIcon name="errors"/> {t.columns} ({aCols.length})</button>
+              <button onClick={exportCSV} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="reports"/> Excel/CSV</button>
+              <button onClick={()=>openPrint(rFilt,t.reportsTitle,true)} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="documents"/> PDF</button>
             </div>
           </div>
           <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20,marginBottom:16}}>
-            <div style={{fontSize:13,fontWeight:700,marginBottom:12,color:tm}}>🔍 {rtl?"الفلاتر":"Filters"}</div>
+            <div style={{fontSize:13,fontWeight:700,marginBottom:12,color:tm}}><UIIcon name="search"/> {rtl?"الفلاتر":"Filters"}</div>
+      <QuickPeriod rtl={rtl} pick={n=>{const today=Date.now()+4*3600000;
+        setRFrom(n?new Date(today-(n-1)*86400000).toISOString().slice(0,10):"")
+        setRTo(n?new Date(today).toISOString().slice(0,10):"");setReportsPage(1)}}/>
             <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"flex-end"}}>
               {[[t.dateFrom,rFrom,setRFrom,"date"],[t.dateTo,rTo,setRTo,"date"]].map(([l,v,s,tp2])=>(
                 <div key={l}><label style={{display:"block",fontSize:11,fontWeight:600,color:tm,marginBottom:4}}>{l}</label><input type={tp2} value={v} onChange={e=>{s(e.target.value);setReportsPage(1);}} style={{padding:"8px 12px",borderRadius:8,border:"1px solid "+bc,background:bgP,color:tp,fontSize:13}}/></div>
@@ -1668,38 +1566,7 @@ export default function App(){
           </div>
         </div>}
 
-        {/* USERS */}
-        {page==="users"&&can("users")&&<div>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24}}>
-            <h1 style={{fontSize:22,fontWeight:800,margin:0}}>{t.userManagement}</h1>
-            <button onClick={()=>{setEditUser(null);setUserForm({name:"",email:"",role:"cs",pass:"",dashboard:can("dashboard"),perms:{orders:can("orders"),payments:can("payments"),reports:false,suppliers:false,users:false}});setShowAddUser(true);}} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>{t.addUser}</button>
-          </div>
-          <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            {users.map(u=>(
-              <div key={u.id} style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12}}>
-                  <div style={{display:"flex",alignItems:"center",gap:14}}>
-                    <div style={{width:44,height:44,borderRadius:"50%",background:C.navyLight,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:800,fontSize:17}}>{u.name[0]}</div>
-                    <div>
-                      <div style={{fontWeight:700,fontSize:14}}>{u.name}</div>
-                      <div style={{fontSize:12,color:tm}}>{u.email}</div>
-                      <span style={{background:u.role==="admin"?C.coralLight:u.role==="viewer"?C.slateLight:C.greenLight,color:u.role==="admin"?"#E05E5C":u.role==="viewer"?C.slate:"#2D7A4F",padding:"2px 10px",borderRadius:12,fontSize:11,fontWeight:700,marginTop:4,display:"inline-block"}}>{u.role==="admin"?t.adminRole:u.role==="cs"?t.csRole:t.viewerRole}</span>
-                    </div>
-                  </div>
-                  <div style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end"}}>
-                    <div style={{display:"flex",gap:6}}>
-                      <button disabled={!canManageUser(currentUser,u)} onClick={()=>{setEditUser(u);setUserForm({name:u.name,email:u.email,role:u.role,pass:"",dashboard:u.dashboard!==false,perms:{...u.perms}});setShowAddUser(true);}} style={{background:C.slateLight,color:tp,border:"none",borderRadius:6,padding:"5px 12px",cursor:"pointer",fontSize:12,fontWeight:600}}>✏️ {rtl?"تعديل":"Edit"}</button>
-                      {u.id!==currentUser.id&&canManageUser(currentUser,u)&&<button onClick={()=>deleteUser(u.id)} style={{background:"#FEF2F2",color:"#E05E5C",border:"none",borderRadius:6,padding:"5px 12px",cursor:"pointer",fontSize:12,fontWeight:600}}>🗑 {rtl?"حذف":"Delete"}</button>}
-                    </div>
-                    <div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"flex-end",maxWidth:600}}>
-                      {u.role==="admin"?<span style={{fontSize:12,color:tm}}>{rtl?"جميع الصلاحيات":"All permissions"}</span>:PERMISSIONS.filter(p=>hasPermission(u,p.key)).map(p=><span key={p.key} style={{background:C.greenLight,color:C.green,padding:"3px 8px",borderRadius:8,fontSize:11}}>{rtl?p.ar:p.en}</span>)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>}
+
         {(page==="errors"&&can("errors")||showNewError)&&<div style={page!=="errors"?{display:"contents"}:undefined}>
           <JacketErrors onOrderSaved={saved=>setOrders(prev=>prev.map(o=>o.id===saved.id?saved:o))} loadError={jacketLoadError} orders={orders} reports={jacketErrors} setReports={setJacketErrors} client={supabase} user={currentUser} rtl={rtl} dark={dm}
             onRegistered={async order=>{
@@ -1715,7 +1582,6 @@ export default function App(){
 
                 {/* EXPENSES */}
         {page==="expenses"&&can("expenses")&&(()=>{
-          const expCats=rtl?EXPENSE_CATS_AR:EXPENSE_CATS_EN;
           const filtExps=expenses.filter(e=>{
             if(expCatFilter&&e.category!==expCatFilter)return false;
             if(expDateFrom&&e.date<expDateFrom)return false;
@@ -1731,24 +1597,11 @@ export default function App(){
           })).filter(c=>c.total>0).sort((a,b)=>b.total-a.total);
           return <div>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24,flexWrap:"wrap",gap:12}}>
-              <h1 style={{fontSize:22,fontWeight:800,margin:0}}>💸 {rtl?"المصاريف التشغيلية":"Operational Expenses"}</h1>
+              <h1 style={{fontSize:22,fontWeight:800,margin:0}}><UIIcon name="wallet"/> {rtl?"المصاريف التشغيلية":"Operational Expenses"}</h1>
               <button onClick={()=>{setNewExp({date:new Date().toISOString().slice(0,10),category:"",amount:"",note:""});setShowNewExp(true);}} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:10,padding:"10px 20px",fontWeight:700,cursor:"pointer",fontSize:14}}>+ {rtl?"مصروف جديد":"New Expense"}</button>
             </div>
 
-            {/* بطاقات الملخص */}
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:14,marginBottom:24}}>
-              <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                <div style={{fontSize:12,color:tm,marginBottom:6}}>{rtl?"إجمالي المصاريف":"Total Expenses"}</div>
-                <div style={{fontSize:24,fontWeight:900,color:"#E05E5C"}}>{fmt(totAll)}</div>
-              </div>
-              {byCategory.slice(0,4).map(c=>(
-                <div key={c.cat} style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>{c.icon} {c.cat}</div>
-                  <div style={{fontSize:20,fontWeight:800,color:tp}}>{fmt(c.total)}</div>
-                </div>
-              ))}
-            </div>
-
+            <Spend rtl={rtl} sum={totAll} categories={byCategory}/>
             {/* فلاتر */}
             <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:16,marginBottom:16,display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}>
               <select value={expCatFilter} onChange={e=>setExpCatFilter(e.target.value)} style={{...IS,width:"auto"}}>
@@ -1775,11 +1628,11 @@ export default function App(){
                     const catIdx=EXPENSE_CATS_EN.indexOf(e.category);
                     return <tr key={i} style={{borderTop:"1px solid "+bc}}>
                       <td style={{padding:"12px 14px",fontFamily:"monospace",fontSize:12}}>{e.date}</td>
-                      <td style={{padding:"12px 14px"}}><span style={{background:C.slateLight,padding:"3px 10px",borderRadius:20,fontSize:12,fontWeight:600}}>{EXPENSE_ICONS[catIdx]||"📦"} {rtl&&catIdx>=0?EXPENSE_CATS_AR[catIdx]:e.category}</span></td>
+                      <td style={{padding:"12px 14px"}}><span style={{background:C.slateLight,padding:"3px 10px",borderRadius:20,fontSize:12,fontWeight:600}}>{rtl&&catIdx>=0?EXPENSE_CATS_AR[catIdx]:e.category}</span></td>
                       <td style={{padding:"12px 14px",fontWeight:800,color:"#E05E5C"}}>{fmt(e.amount)}</td>
                       <td style={{padding:"12px 14px",color:tm,fontSize:12}}>{e.note||"--"}</td>
                       <td style={{padding:"12px 14px",color:tm,fontSize:12}}>{e.by}</td>
-                      <td style={{padding:"12px 14px"}}>{editButton(()=>openExpenseEdit(e))}<button onClick={()=>deleteExpense(e)} style={{background:"transparent",border:"none",cursor:"pointer",color:"#E05E5C",fontSize:16}}>🗑️</button></td>
+                      <td style={{padding:"12px 14px"}}>{editButton(()=>openExpenseEdit(e))}<button onClick={()=>deleteExpense(e)} style={{background:"transparent",border:"none",cursor:"pointer",color:"#E05E5C",fontSize:16}}><UIIcon name="trash"/></button></td>
                     </tr>;
                   })}
                 </tbody>
@@ -1789,7 +1642,7 @@ export default function App(){
             {/* نافذة مصروف جديد */}
             {showNewExp&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&setShowNewExp(false)}>
               <div style={{background:bgC,borderRadius:16,padding:32,width:460,maxWidth:"95vw"}}>
-                <h2 style={{margin:"0 0 20px",fontSize:18,fontWeight:800}}>💸 {rtl?"مصروف جديد":"New Expense"}</h2>
+                <h2 style={{margin:"0 0 20px",fontSize:18,fontWeight:800}}><UIIcon name="wallet"/> {rtl?"مصروف جديد":"New Expense"}</h2>
                 <div style={{display:"flex",flexDirection:"column",gap:14}}>
                   <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{rtl?"التاريخ *":"Date *"}</label>
                     <input type="date" value={newExp.date} onChange={e=>setNewExp(p=>({...p,date:e.target.value}))} style={IS}/>
@@ -1823,55 +1676,31 @@ export default function App(){
           const netPosOMR=(bal)=>bal+customerOutstandingOMR-(expectedRemainingAED/RATE)-delivery.remaining;
           return <div>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:12}}>
-              <h1 style={{fontSize:22,fontWeight:800,margin:0}}>🧮 {rtl?"الحسابات المالية":"Accounts"}</h1>
+              <h1 style={{fontSize:22,fontWeight:800,margin:0}}><UIIcon name="accounts"/> {rtl?"الحسابات المالية":"Accounts"}</h1>
               <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
                 <span style={{fontSize:12,color:tm}}>{rtl?"سعر الصرف:":"Rate:"} <b>1 OMR = {RATE} AED</b></span>
-                <button onClick={()=>{setRateEditVal(String(RATE));setShowRateEdit(true);}} style={{background:C.slateLight,border:"1px solid "+bc,borderRadius:8,padding:"6px 12px",cursor:"pointer",fontSize:12,fontWeight:600,color:tp}}>✏️ {rtl?"تعديل":"Edit"}</button>
+                <button onClick={()=>{setRateEditVal(String(RATE));setShowRateEdit(true);}} style={{background:C.slateLight,border:"1px solid "+bc,borderRadius:8,padding:"6px 12px",cursor:"pointer",fontSize:12,fontWeight:600,color:tp}}><UIIcon name="orders"/> {rtl?"تعديل":"Edit"}</button>
               </div>
             </div>
 
             {/* Tabs */}
-            <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap",borderBottom:"1px solid "+bc,paddingBottom:0}}>
-              {[["overview",rtl?"نظرة عامة":"Overview","📊"],["suppliers",rtl?"الموردون":"Suppliers","🏭"],["delivery",rtl?"التوصيل":"Delivery",""],["payments",rtl?"المدفوعات":"Payments","💵"],["debts",rtl?"الديون السابقة":"Previous debts","📒"],["reports",rtl?"التقارير":"Reports","📄"]].map(([tab,label,icon])=>(
-                <button key={tab} onClick={()=>{setAccTab(tab);setSupPayMethodFilter("");setSelectedAccSup(null);setViewingReport(null);}} style={{background:accTab===tab?"#202F4D":"transparent",color:accTab===tab?"#fff":tm,border:"none",borderRadius:"8px 8px 0 0",padding:"10px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>{icon} {label}</button>
+            <div className="finance-tabs" style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap",borderBottom:"1px solid "+bc,paddingBottom:0}}>
+              {[["overview",rtl?"نظرة عامة":"Overview","📊"],["suppliers",rtl?"الموردون":"Suppliers","🏭"],["delivery",rtl?"التوصيل":"Delivery",""],["payments",rtl?"المدفوعات":"Payments","💵"],["debts",rtl?"الديون السابقة":"Previous debts","📒"],["reports",rtl?"التقارير":"Reports","📄"]].map(([tab,label])=>(
+                <button aria-pressed={accTab===tab} key={tab} onClick={()=>{setAccTab(tab);setSupPayMethodFilter("");setSelectedAccSup(null);setViewingReport(null);}} style={{background:accTab===tab?"#202F4D":"transparent",color:accTab===tab?"#fff":tm,border:"none",borderRadius:"8px 8px 0 0",padding:"10px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>{label}</button>
               ))}
             </div>
 
             {/* ===== OVERVIEW TAB ===== */}
             {accTab==="overview"&&<div>
+
+              <Profit rtl={rtl} sums={profitSummary} net={netProfitOMR} fmt={fmtOMR} fmtAED={fmtAED} rate={RATE}
+                debt={totalSupplierDebtAED} remaining={expectedRemainingAED} supplierPaid={totalPaidToSuppliersAED} customer={customerOutstandingOMR} orders={orders}/>
               <DeliverySummary summary={delivery} rtl={rtl} format={fmtOMR} background={bgC} border={bc} text={tp} muted={tm}/>
-              <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20,marginBottom:20}}><h3 style={{margin:"0 0 8px",fontSize:15}}>{rtl?"صافي الربح المتوقع":"Expected net profit"}</h3><strong style={{fontSize:25}}>{fmtOMR(netProfitOMR)}</strong><p style={{fontSize:12,color:tm,marginBottom:0}}>{rtl?"المبيعات − تكلفة الموردين − المصاريف − التعويضات المعتمدة والمدفوعة − إجمالي تكلفة التوصيل. تكلفة التوصيل تُخصم مرة واحدة.":"Sales − supplier costs − expenses − approved and paid refunds − total delivery cost. Delivery is deducted once."}</p></div>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14,marginBottom:20}}>
-                <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>📦 {rtl?"إجمالي الجاكيتات":"Total Jackets"}</div>
-                  <div style={{fontSize:26,fontWeight:900,color:tp}}>{orders.reduce((s,o)=>s+Number(o.jackets||0),0)}</div>
-                  <div style={{fontSize:11,color:tm}}>{orders.length} {rtl?"طلب":"orders"}</div>
-                </div>
-                <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>💰 {rtl?"التكلفة المتوقعة للموردين":"Expected Supplier Cost"}</div>
-                  <div style={{fontSize:24,fontWeight:900,color:"#202F4D"}}>{fmtAED(totalExpectedCostAED)}</div>
-                  <div style={{fontSize:11,color:tm}}>≈ {fmtOMR(totalExpectedCostAED/RATE)}</div>
-                </div>
-                <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>✅ {rtl?"المدفوع للموردين":"Paid to Suppliers"}</div>
-                  <div style={{fontSize:24,fontWeight:900,color:"#2D7A4F"}}>{fmtAED(totalPaidToSuppliersAED)}</div>
-                  <div style={{fontSize:11,color:tm}}>≈ {fmtOMR(totalPaidToSuppliersAED/RATE)}</div>
-                </div>
-                <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>⏳ {rtl?"المتبقي للموردين":"Expected Remaining"}</div>
-                  <div style={{fontSize:24,fontWeight:900,color:"#E05E5C"}}>{fmtAED(expectedRemainingAED)}</div><div style={{fontSize:11,color:tm}}>{rtl?"يشمل صافي الديون السابقة: ":"Includes net previous debts: "}{fmtAED(totalSupplierDebtAED)}</div>
-                  <div style={{fontSize:11,color:tm}}>≈ {fmtOMR(expectedRemainingAED/RATE)}</div>
-                </div>
-                <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
-                  <div style={{fontSize:12,color:tm,marginBottom:6}}>👥 {rtl?"مستحقات العملاء (لنا)":"Customer Outstanding"}</div>
-                  <div style={{fontSize:24,fontWeight:900,color:"#F59E0B"}}>{fmtOMR(customerOutstandingOMR)}</div>
-                  <div style={{fontSize:11,color:tm}}>≈ {fmtAED(toAED(customerOutstandingOMR))}</div>
-                </div>
-              </div>
+
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
-                  <h3 style={{margin:0,fontSize:14,fontWeight:800}}>🏷️ {rtl?"أسعار التكلفة حسب النوع (بالدرهم لكل جاكيت)":"Type Costs (AED per jacket)"}</h3>
-                  <button onClick={()=>{setCostsForm({...DEFAULT_TYPE_COSTS,...typeCosts});setShowCostsEdit(true);}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"6px 14px",fontWeight:700,cursor:"pointer",fontSize:12}}>✏️ {rtl?"تعديل الأسعار":"Edit Costs"}</button>
+                  <h3 style={{margin:0,fontSize:14,fontWeight:800}}><UIIcon name="documents"/> {rtl?"أسعار التكلفة حسب النوع (بالدرهم لكل جاكيت)":"Type Costs (AED per jacket)"}</h3>
+                  <button onClick={()=>{setCostsForm({...DEFAULT_TYPE_COSTS,...typeCosts});setShowCostsEdit(true);}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"6px 14px",fontWeight:700,cursor:"pointer",fontSize:12}}><UIIcon name="orders"/> {rtl?"تعديل الأسعار":"Edit Costs"}</button>
                 </div>
                 <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
                   {ORDER_TYPES_EN.map((type,i)=>(
@@ -1950,7 +1779,7 @@ export default function App(){
               return <div>
                 <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16,flexWrap:"wrap"}}>
                   <button onClick={()=>setSelectedAccSup(null)} style={{background:"transparent",border:"1px solid "+bc,borderRadius:8,padding:"7px 14px",cursor:"pointer",color:tp,fontSize:13}}>← {rtl?"رجوع":"Back"}</button>
-                  <h2 style={{fontSize:18,fontWeight:800,margin:0,flex:1}}>🏭 {selectedAccSup}</h2>{can("manageSuppliers")&&s&&<button onClick={()=>{setEditSup(s);setSupForm({name:s.name,phone:s.phone,spec:s.spec,unitPrice:s.unitPrice??"",accountingSettings:{useSupplierRate:false,chargeExtras:false,extraLogoRate:"",...s.accountingSettings}});setShowAddSup(true);}}>{rtl?"إعدادات حساب المورد":"Supplier accounting settings"}</button>}<button onClick={()=>{setAccTab("debts");setSupPaySupFilter(selectedAccSup);setSupPayMethodFilter("");setSupPayForm({supplier:selectedAccSup,amount:"",date:new Date().toISOString().slice(0,10),method:"Opening Debt",ref:"",note:""});setShowSupPayModal(true);}}>{rtl?"إضافة دين سابق":"Add previous debt"}</button>
+                  <h2 style={{fontSize:18,fontWeight:800,margin:0,flex:1}}><UIIcon name="suppliers"/> {selectedAccSup}</h2>{can("manageSuppliers")&&s&&<button onClick={()=>{setEditSup(s);setSupForm({name:s.name,phone:s.phone,spec:s.spec,unitPrice:s.unitPrice??"",accountingSettings:{useSupplierRate:false,chargeExtras:false,extraLogoRate:"",...s.accountingSettings}});setShowAddSup(true);}}>{rtl?"إعدادات حساب المورد":"Supplier accounting settings"}</button>}<button onClick={()=>{setAccTab("debts");setSupPaySupFilter(selectedAccSup);setSupPayMethodFilter("");setSupPayForm({supplier:selectedAccSup,amount:"",date:new Date().toISOString().slice(0,10),method:"Opening Debt",ref:"",note:""});setShowSupPayModal(true);}}>{rtl?"إضافة دين سابق":"Add previous debt"}</button>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:20}}>
                   {[[rtl?"طلبات":"Orders",sOrders.length,tp],[rtl?"جاكيتات":"Jackets",sOrders.reduce((x,o)=>x+Number(o.jackets||0),0),tp],[rtl?"التكلفة المتوقعة":"Expected",fmtAED(expCost),"#202F4D"],[rtl?"الديون السابقة (صافي)":"Previous debts (net)",fmtAED(debt),tp],[rtl?"المدفوع":"Paid",fmtAED(paid),"#2D7A4F"],[rtl?"المتبقي":"Remaining",fmtAED(remaining),remaining>0?"#E05E5C":"#2D7A4F"]].map(([k,v,c])=>(
@@ -2017,7 +1846,7 @@ export default function App(){
                           <td style={{padding:"12px 14px",color:tm,fontSize:12}}>{supplierEntryLabel(p,rtl)}</td>
                           <td style={{padding:"12px 14px",color:tm,fontSize:12,fontFamily:"monospace"}}>{p.ref||"--"}{p.note&&<div style={{fontFamily:"inherit",marginTop:4}}>{p.note}</div>}</td>
                           <td style={{padding:"12px 14px",color:tm,fontSize:12}}>{p.by}</td>
-                          <td style={{padding:"12px 14px"}}>{editButton(()=>openSupplierPaymentEdit(p))}<button onClick={()=>deleteSupplierPayment(p)} style={{background:"transparent",border:"none",cursor:"pointer",color:"#E05E5C",fontSize:15}}>🗑</button></td>
+                          <td style={{padding:"12px 14px"}}>{editButton(()=>openSupplierPaymentEdit(p))}<button onClick={()=>deleteSupplierPayment(p)} style={{background:"transparent",border:"none",cursor:"pointer",color:"#E05E5C",fontSize:15}}><UIIcon name="trash"/></button></td>
                         </tr>
                       ))}
                       {supPayments.filter(p=>isSupplierDebt(p)===(accTab==="debts")&&(!supPaySupFilter||p.supplier===supPaySupFilter)&&(!supPayMethodFilter||p.method===supPayMethodFilter)).length===0&&<tr><td colSpan={7} style={{padding:24,textAlign:"center",color:tm}}>{rtl?"لا توجد قيود":"No entries"}</td></tr>}
@@ -2068,7 +1897,7 @@ export default function App(){
                 <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16,flexWrap:"wrap"}}>
                   <button onClick={()=>setViewingReport(null)} style={{background:"transparent",border:"1px solid "+bc,borderRadius:8,padding:"7px 14px",cursor:"pointer",color:tp,fontSize:13}}>← {rtl?"رجوع":"Back"}</button>
                   <h2 style={{fontSize:18,fontWeight:800,margin:0,flex:1}}>📄 {rtl?"تقرير مالي":"Financial Report"} — {new Date(r.created_at).toLocaleDateString(rtl?"ar-OM":"en-GB")}</h2>
-                  <button onClick={()=>{if(!openFinancialReportPrint(document.getElementById("financial-report"),rtl))showT(rtl?"اسمح بالنوافذ المنبثقة لفتح الطباعة":"Allow pop-ups to open print preview","error");}} style={{background:"#202F4D",color:"#fff",border:0,borderRadius:8,padding:"8px 16px",cursor:"pointer",fontWeight:700}}>🖨️ {rtl?"طباعة التقرير":"Print report"}</button>
+                  <button onClick={()=>{if(!openFinancialReportPrint(document.getElementById("financial-report"),rtl))showT(rtl?"اسمح بالنوافذ المنبثقة لفتح الطباعة":"Allow pop-ups to open print preview","error");}} style={{background:"#202F4D",color:"#fff",border:0,borderRadius:8,padding:"8px 16px",cursor:"pointer",fontWeight:700}}><UIIcon name="documents"/> {rtl?"طباعة التقرير":"Print report"}</button>
                 </div>
                 <div style={{background:"#FFF7ED",border:"1px solid #FCD9A5",borderRadius:8,padding:"8px 14px",marginBottom:16,fontSize:12,color:"#92400E"}}>📸 {rtl?"لقطة تاريخية — القيم ثابتة كما كانت وقت الإنشاء. سعر الصرف المستخدم:":"Historical snapshot — values frozen. Rate used:"} <b>1 OMR = {rate} AED</b></div>
                 <div className="ui-panel ui-table-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,overflow:"hidden",marginBottom:16}}>
@@ -2154,7 +1983,7 @@ export default function App(){
 
             {showCostsEdit&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&setShowCostsEdit(false)}>
               <div style={{background:bgC,borderRadius:16,padding:28,width:420,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-                <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}>🏷️ {rtl?"تعديل أسعار الأنواع":"Edit Type Costs"}</h2>
+                <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}><UIIcon name="documents"/> {rtl?"تعديل أسعار الأنواع":"Edit Type Costs"}</h2>
                 <p style={{color:tm,fontSize:12,margin:"0 0 16px"}}>{rtl?"السعر بالدرهم لكل جاكيت":"Price in AED per jacket"}</p>
                 <div style={{display:"flex",flexDirection:"column",gap:12}}>
                   {ORDER_TYPES_EN.map((type,i)=>(
@@ -2219,7 +2048,7 @@ export default function App(){
                 <input type="number" value={reportBalance} onChange={e=>setReportBalance(e.target.value)} placeholder="0.000" style={IS} step="0.001"/>
                 {reportBalance&&<div style={{fontSize:12,color:tm,marginTop:6}}>≈ {fmtAED(toAED(Number(reportBalance)))}</div>}
                 <div style={{background:C.slateLight,borderRadius:8,padding:12,marginTop:16,fontSize:12,color:tm}}>
-                  <div style={{marginBottom:4}}>📊 {rtl?"سيُحفظ:":"Will save:"}</div>
+                  <div style={{marginBottom:4}}><UIIcon name="reports"/> {rtl?"سيُحفظ:":"Will save:"}</div>
                   <div>• {rtl?"التكلفة المتوقعة:":"Expected cost:"} <b>{fmtAED(totalExpectedCostAED)}</b></div>
                   <div>• {rtl?"المتبقي للموردين:":"Supplier remaining:"} <b>{fmtAED(expectedRemainingAED)}</b></div>
                   <div>• {rtl?"المتبقي للتوصيل:":"Delivery remaining:"} <b>{fmtOMR(delivery.remaining)}</b></div>
@@ -2239,12 +2068,12 @@ export default function App(){
 
         {/* SETTINGS */}
         {page==="settings"&&can("settings")&&<div>
-          <h1 style={{fontSize:22,fontWeight:800,marginBottom:24}}>⚙️ {rtl?"الإعدادات":"System Settings"}</h1>
+          <h1 style={{fontSize:22,fontWeight:800,marginBottom:24}}><UIIcon name="settings"/> {rtl?"الإعدادات":"System Settings"}</h1>
           <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
 
             {/* Cycle Settings */}
             <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:24}}>
-              <h3 style={{margin:"0 0 16px",fontSize:15,fontWeight:800}}>🔄 {rtl?"إعدادات الدورة":"Cycle Settings"}</h3>
+              <h3 style={{margin:"0 0 16px",fontSize:15,fontWeight:800}}><UIIcon name="refunds"/> {rtl?"إعدادات الدورة":"Cycle Settings"}</h3>
               <div style={{background:C.slateLight,borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:12,color:C.slate}}>
                 {rtl?"الدورة الحالية:":"Current Cycle:"} <b style={{color:tp}}>{settings.cycleLabel}</b> &nbsp;|&nbsp; {rtl?"الطلب القادم:":"Next ID:"} <b style={{color:"#E05E5C",fontFamily:"monospace"}}>{genOrderId()}</b>
               </div>
@@ -2278,13 +2107,13 @@ export default function App(){
                 <button onClick={async()=>{
                   if(!window.confirm(rtl?"هل تريد بدء دورة جديدة؟ سيتم إعادة ترقيم الطلبات من 001":"Start new cycle? Order numbering will reset to 001."))return;
                   const ns={...settingsForm,nextOrderNum:1};
+                  if(!await saveSettingsToDb(ns))return;
                   setSettings(ns);setSettingsForm(ns);
-                  await saveSettingsToDb(ns);
                   showT(rtl?"تم بدء الدورة الجديدة!":"New cycle started!");
                 }} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
-                  🔄 {rtl?"بدء دورة جديدة":"Start New Cycle"}
+                  <UIIcon name="refunds"/> {rtl?"بدء دورة جديدة":"Start New Cycle"}
                 </button>
-                <button onClick={async()=>{setSettings(settingsForm);await saveSettingsToDb(settingsForm);showT(rtl?"تم حفظ الإعدادات!":"Settings saved!");}} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
+                <button onClick={async()=>{if(!await saveSettingsToDb(settingsForm))return;setSettings(settingsForm);showT(rtl?"تم حفظ الإعدادات!":"Settings saved!");}} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
                   💾 {rtl?"حفظ الإعدادات":"Save Settings"}
                 </button>
               </div>
@@ -2309,7 +2138,7 @@ export default function App(){
                     <input type="checkbox" checked={settingsForm.requirePinForPayment} onChange={e=>setSettingsForm(p=>({...p,requirePinForPayment:e.target.checked}))} style={{width:16,height:16}}/>
                     <div><div style={{fontSize:13,fontWeight:600}}>{rtl?"تأكيد المدفوعات بالـ PIN":"Require PIN for payments"}</div><div style={{fontSize:11,color:tm}}>{rtl?"يطلب الرمز عند تسجيل أي دفعة":"Asks for PIN before recording"}</div></div>
                   </label>
-                  <button onClick={async()=>{setSettings(settingsForm);await saveSettingsToDb(settingsForm);showT(rtl?"تم حفظ إعدادات الأمان!":"Security settings saved!");}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
+                  <button onClick={async()=>{if(!await saveSettingsToDb(settingsForm))return;setSettings(settingsForm);showT(rtl?"تم حفظ إعدادات الأمان!":"Security settings saved!");}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
                     💾 {rtl?"حفظ":"Save"}
                   </button>
                 </div>
@@ -2317,7 +2146,7 @@ export default function App(){
 
               {/* Cycle summary */}
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:24}}>
-                <h3 style={{margin:"0 0 14px",fontSize:15,fontWeight:800}}>📊 {rtl?"إحصائيات الدورة":"Cycle Stats"}</h3>
+                <h3 style={{margin:"0 0 14px",fontSize:15,fontWeight:800}}><UIIcon name="reports"/> {rtl?"إحصائيات الدورة":"Cycle Stats"}</h3>
                 {[
                   [rtl?"إجمالي الطلبات":"Total Orders", orders.length],
                   [rtl?"إجمالي المبيعات":"Total Sales", fmt(orders.reduce((s,o)=>s+o.total,0))],
@@ -2336,7 +2165,7 @@ export default function App(){
           {/* Activity Log */}
           <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:24,marginTop:16}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:10}}>
-              <h3 style={{margin:0,fontSize:15,fontWeight:800}}>🕒 {rtl?"سجل العمليات":"Activity Log"}</h3>
+              <h3 style={{margin:0,fontSize:15,fontWeight:800}}><UIIcon name="clock"/> {rtl?"سجل العمليات":"Activity Log"}</h3>
               <select value={logUserFilter} onChange={e=>setLogUserFilter(e.target.value)} style={{...IS,width:200}}>
                 <option value="">{rtl?"كل المستخدمين":"All Users"}</option>
                 {users.map(u=><option key={u.id} value={u.name}>{u.name}</option>)}
@@ -2366,7 +2195,7 @@ export default function App(){
             </div>
           </div>
         </div>}
-      </main>
+      </Module></div></main>
 
       {/* NEW ORDER MODAL */}
       {dismissErrorTarget&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&!dismissingError&&setDismissErrorTarget(null)}>
@@ -2387,36 +2216,9 @@ export default function App(){
           </div>
         </div>
       </div>}
-      {showNew&&<div aria-hidden={dupWarning?true:undefined} data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowNew(false),setDupWarning(null))}>
-        <div style={{background:bgC,borderRadius:16,padding:32,width:480,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 20px",fontSize:18,fontWeight:800}}>{t.createOrder}</h2>
-          <div style={{background:C.slateLight,borderRadius:8,padding:"10px 14px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <span style={{fontSize:12,color:C.slate}}>{rtl?"رقم الطلب القادم":"Next Order ID"}</span>
-            <span style={{fontWeight:800,color:"#E05E5C",fontSize:15,fontFamily:"monospace"}}>{genOrderId()}</span>
-          </div>
-          <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.customerName}</label><input autoFocus aria-label={t.customerName} value={newO.customer} onChange={e=>setNewO(p=>({...p,customer:e.target.value}))} style={IS}/></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.phoneNumber}</label><input aria-label={t.phoneNumber} value={newO.phone} onChange={e=>setNewO(p=>({...p,phone:e.target.value}))} style={IS}/></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.numJackets}</label><input type="number" aria-label={t.numJackets} value={newO.jackets} onChange={e=>setNewO(p=>({...p,jackets:e.target.value}))} style={IS}/></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.extras}</label><input type="number" value={newO.extras} onChange={e=>setNewO(p=>({...p,extras:e.target.value}))} placeholder="0" style={IS}/></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.deliveryArea}</label><input value={newO.deliveryArea} onChange={e=>setNewO(p=>({...p,deliveryArea:e.target.value}))} style={IS}/></div>
-            <div><label htmlFor="newO-delivery-paid" style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.deliveryPayment}</label><select id="newO-delivery-paid" value={String(newO.deliveryPaid)} onChange={e=>setNewO(p=>({...p,deliveryPaid:e.target.value==="true"}))} style={IS}><option value="true">{t.deliveryPaid}</option><option value="false">{t.deliveryUnpaid}</option></select></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.totalAmount}</label><input type="number" aria-label={t.totalAmount} value={newO.total} onChange={e=>setNewO(p=>({...p,total:e.target.value}))} style={IS}/></div>
-            <div><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.paidAmount}</label><input type="number" aria-label={t.paidAmount} value={newO.paid} onChange={e=>setNewO(p=>({...p,paid:e.target.value}))} style={IS}/></div>
-            <div>
-              <label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{rtl?"نوع الطلب":"Order Type"}</label>
-              <select value={newO.orderType} onChange={e=>setNewO(p=>({...p,orderType:e.target.value}))} style={IS}>
-                <option value="">{rtl?"-- اختر النوع --":"-- Select Type --"}</option>
-                {(rtl?ORDER_TYPES_AR:ORDER_TYPES_EN).map((tp2,i)=><option key={i} value={ORDER_TYPES_EN[i]}>{tp2}</option>)}
-              </select>
-            </div>
-          </div>
-          <div style={{display:"flex",gap:10,marginTop:24,justifyContent:"flex-end"}}>
-            <button onClick={()=>{setShowNew(false);setDupWarning(null);}} style={{border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"10px 20px",cursor:"pointer",color:tp}}>{t.cancel}</button>
-            <button disabled={savingOrder} data-enter-submit="" aria-keyshortcuts="Enter" onClick={()=>saveOrd(false)} style={{background:"#E05E5C",color:"#fff",border:"none",borderRadius:8,padding:"10px 24px",fontWeight:700,cursor:savingOrder?"not-allowed":"pointer",opacity:savingOrder?0.6:1}}>{savingOrder?(rtl?"جارٍ الحفظ...":"Saving..."):t.createOrderBtn}</button>
-          </div>
-        </div>
-      </div>}
+
+      {showNew&&!dupWarning&&<CreateOrder rtl={rtl} t={t} error={errorMsg} form={newO} change={setNewO}
+        id={genOrderId()} busy={savingOrder} close={()=>{if(!savingOrder)setShowNew(false)}} save={()=>saveOrd(false)}/>}
 
       {/* DUPLICATE WARNING MODAL */}
       {dupWarning&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&setDupWarning(null)}>
@@ -2439,7 +2241,7 @@ export default function App(){
       {/* IMPORT EXCEL MODAL */}
       {showImport&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&!importing&&(setShowImport(false),setImportRows([]))}>
         <div style={{background:bgC,borderRadius:16,padding:32,width:680,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}>📥 {rtl?"استيراد طلبات من Excel":"Import Orders from Excel"}</h2>
+          <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}><UIIcon name="upload"/> {rtl?"استيراد طلبات من Excel":"Import Orders from Excel"}</h2>
           <p style={{color:tm,fontSize:13,margin:"0 0 20px"}}>{rtl?"الأعمدة المطلوبة: الاسم، الهاتف، عدد الجاكيتات، المبلغ الإجمالي، المبلغ المدفوع (اختياري)":"Required columns: Customer, Phone, Jackets, Total, Paid (optional)"}</p>
 
           {importRows.length===0?<>
@@ -2493,7 +2295,7 @@ export default function App(){
       {/* DELETE ORDER CONFIRM */}
       {showDeleteOrder&&deleteOrderTarget&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowDeleteOrder(false),setDeleteOrderTarget(null))}>
         <div style={{background:bgC,borderRadius:16,padding:32,width:380,maxWidth:"90vw",textAlign:"center"}}>
-          <div style={{fontSize:40,marginBottom:12}}>🗑️</div>
+          <div style={{fontSize:40,marginBottom:12}}><UIIcon name="trash"/></div>
           <h2 style={{margin:"0 0 8px",fontSize:17,fontWeight:800,color:"#E05E5C"}}>{t.deleteOrder}</h2>
           <p style={{color:tm,fontSize:14,margin:"0 0 6px"}}>{t.deleteOrderConfirm}</p>
           <p style={{color:"#E05E5C",fontSize:15,fontWeight:700,margin:"0 0 24px"}}>{deleteOrderTarget.id} — {deleteOrderTarget.customer||deleteOrderTarget.phone}</p>
@@ -2505,26 +2307,9 @@ export default function App(){
       </div>}
 
       {/* PAYMENT MODAL */}
-      {showPay&&payTarget&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&closePaymentModal()}>
-        <div style={{background:bgC,borderRadius:16,padding:32,width:520,maxWidth:"90vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}>{t.paymentFor}</h2>
-          <p style={{color:tm,fontSize:13,margin:"0 0 20px"}}>{payTarget.id} — {payTarget.customer||payTarget.phone}</p>
-          <div style={{background:C.slateLight,borderRadius:10,padding:14,marginBottom:20,display:"flex",justifyContent:"space-between"}}>
-            <div><div style={{fontSize:11,color:C.slate}}>{t.remainBal}</div><div style={{fontSize:20,fontWeight:800,color:"#E05E5C"}}>{fmt(payTarget.total-payTarget.paid)}</div></div>
-            <div><div style={{fontSize:11,color:C.slate}}>{t.alreadyPaid}</div><div style={{fontSize:20,fontWeight:800,color:"#2D7A4F"}}>{fmt(payTarget.paid)}</div></div>
-          </div>
-          <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            {[[t.payAmount,"payamt","number"],[t.refNumber,"payref","text"],[t.notes,"paynote","text"]].map(([label,id,type])=>(
-              <div key={id}><label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{label}</label>
-              <input autoFocus={id==="payamt"} aria-label={label} type={type} id={id} placeholder={id==="paynote"?t.notesPlaceholder:id==="payamt"?"0.000":""} style={IS}/></div>
-            ))}
-          </div>
-          <div style={{display:"flex",gap:10,marginTop:20,justifyContent:"flex-end"}}>
-            <button disabled={savingPayment} onClick={closePaymentModal} style={{border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"9px 18px",cursor:savingPayment?"not-allowed":"pointer",color:tp,opacity:savingPayment?0.6:1}}>{t.cancel}</button>
-            <button disabled={savingPayment} data-enter-submit="" aria-keyshortcuts="Enter" onClick={()=>{const a=Number(document.getElementById("payamt").value);const r=document.getElementById("payref").value;const n=document.getElementById("paynote").value;if(!a||a<=0){showT(t.invalidAmount,"error");return;}addPay(payTarget.id,a,r,n);}} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 22px",fontWeight:700,cursor:savingPayment?"not-allowed":"pointer",opacity:savingPayment?0.65:1}}>{savingPayment?(rtl?"جارٍ الحفظ...":"Saving..."):t.savePayment}</button>
-          </div>
-        </div>
-      </div>}
+
+      {showPay&&payTarget&&<Receipt rtl={rtl} t={t} error={errorMsg} o={payTarget} close={closePaymentModal} busy={savingPayment}
+        save={(amount,ref,note)=>{if(!amount||amount<=0){showT(t.invalidAmount,"error");return}return addPay(payTarget.id,amount,ref,note)}}/>}
 
       {/* ADD/EDIT SUPPLIER */}
       {showAddSup&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowAddSup(false),setEditSup(null))}>
@@ -2552,40 +2337,9 @@ export default function App(){
       </div>}
 
       {/* ASSIGN ORDERS TO SUPPLIER */}
-      {showAssign&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&setShowAssign(false)}>
-        <div style={{background:bgC,borderRadius:16,padding:32,width:560,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 20px",fontSize:18,fontWeight:800}}>📋 {t.assignOrders}</h2>
-          <div style={{marginBottom:16}}>
-            <label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:6}}>{t.selectSupplier}</label>
-            <select value={assignSup} onChange={e=>setAssignSup(e.target.value)} style={IS}>
-              <option value="">-- {t.selectSupplier} --</option>
-              {suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </div>
-          <div style={{marginBottom:16}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-              <label style={{fontSize:12,fontWeight:600,color:tm}}>{t.selectOrders} ({assignSelected.length} {rtl?"محدد":"selected"})</label>
-              <button onClick={()=>setAssignSelected(orders.filter(o=>o.status>=3&&o.status<=11&&o.status!==12).map(o=>o.id))} style={{background:"transparent",border:"none",color:C.navyLight,fontSize:12,cursor:"pointer",fontWeight:600}}>{rtl?"تحديد الكل":"Select Eligible"}</button>
-            </div>
-            <div style={{maxHeight:240,overflowY:"auto",border:"1px solid "+bc,borderRadius:8}}>
-              {orders.filter(o=>o.status>=3&&o.status<=11&&o.status!==12).map(o=>(
-                <label key={o.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderBottom:"1px solid "+bc,cursor:"pointer",background:assignSelected.includes(o.id)?"#EEF2FF":"transparent"}}>
-                  <input type="checkbox" checked={assignSelected.includes(o.id)} onChange={e=>setAssignSelected(p=>e.target.checked?[...p,o.id]:p.filter(x=>x!==o.id))} style={{width:16,height:16}}/>
-                  <span style={{fontWeight:700,color:"#E05E5C",minWidth:80}}>{o.id}</span>
-                  <span style={{fontSize:13}}>{o.customer||o.phone}</span>
-                  <Badge label={sl(o.status)} color={sc(o.status).color} background={sc(o.status).bg}/>
-                  {o.supplier&&<span style={{fontSize:11,color:tm,marginLeft:"auto"}}>→ {o.supplier}</span>}
-                </label>
-              ))}
-              {orders.filter(o=>o.status>=3&&o.status<=11&&o.status!==12).length===0&&<div style={{padding:20,textAlign:"center",color:tm,fontSize:13}}>{rtl?"لا توجد طلبات جاهزة للإسناد":"No orders ready for assignment"}</div>}
-            </div>
-          </div>
-          <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
-            <button onClick={()=>setShowAssign(false)} style={{border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"10px 20px",cursor:"pointer",color:tp}}>{t.cancel}</button>
-            <button onClick={confirmAssign} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"10px 24px",fontWeight:700,cursor:"pointer"}}>{t.confirmAssign} ({assignSelected.length})</button>
-          </div>
-        </div>
-      </div>}
+
+      {showAssign&&can("suppliers")&&<AssignmentSheet {...{rtl,t,orders,suppliers}} vendorId={assignSup} chooseVendor={setAssignSup}
+        selected={assignSelected} select={setAssignSelected} close={()=>setShowAssign(false)} error={errorMsg} save={confirmAssign}/>}
 
       {showAddUser&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&!savingUser&&(setShowAddUser(false),setEditUser(null))}>
         <div style={{background:bgC,borderRadius:16,padding:32,width:480,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
@@ -2611,79 +2365,19 @@ export default function App(){
       </div>}
 
       {/* CHANGE SUPPLIER ON ORDER */}
-      {showChangeSup&&changeSupOrder&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:150,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowChangeSup(false),setChangeSupOrder(null))}>
-        <div style={{background:bgC,borderRadius:16,padding:28,width:380,maxWidth:"90vw"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}>🏭 {rtl?"تغيير المورد":"Change Supplier"}</h2>
-          <p style={{color:tm,fontSize:13,margin:"0 0 16px"}}>{changeSupOrder.id} — {changeSupOrder.customer||changeSupOrder.phone}</p>
-          <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
-            <button onClick={()=>{setOrders(prev=>prev.map(o=>o.id!==changeSupOrder.id?o:{...o,supplier:"",updated:new Date().toISOString().slice(0,10)}));setShowChangeSup(false);setChangeSupOrder(null);showT(rtl?"تم إزالة المورد":"Supplier removed");}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:8,padding:"9px",fontWeight:600,cursor:"pointer",fontSize:13}}>
-              ✕ {rtl?"إزالة المورد الحالي":"Remove Current Supplier"}
-            </button>
-            {suppliers.map(s=>(
-              <button key={s.id} onClick={()=>{setOrders(prev=>prev.map(o=>o.id!==changeSupOrder.id?o:{...o,supplier:s.name,updated:new Date().toISOString().slice(0,10)}));setShowChangeSup(false);setChangeSupOrder(null);showT(rtl?"تم تغيير المورد!":"Supplier changed!");}}
-                style={{background:changeSupOrder.supplier===s.name?"#EEF2FF":C.slateLight,color:changeSupOrder.supplier===s.name?"#6366F1":tp,border:"1px solid "+(changeSupOrder.supplier===s.name?"#6366F1":bc),borderRadius:8,padding:"10px 14px",fontWeight:600,cursor:"pointer",fontSize:13,textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <span>🏭 {s.name}</span>
-                <span style={{fontSize:11,color:tm}}>{s.spec} {s.unitPrice?("· "+fmt(s.unitPrice)+"/unit"):""}</span>
-                {changeSupOrder.supplier===s.name&&<span style={{color:"#6366F1",fontWeight:800}}>✓</span>}
-              </button>
-            ))}
-            {suppliers.length===0&&<p style={{color:tm,fontSize:13,textAlign:"center"}}>{t.noSuppliersYet}</p>}
-          </div>
-          <button onClick={()=>{setShowChangeSup(false);setChangeSupOrder(null);}} style={{width:"100%",border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"9px",cursor:"pointer",color:tp}}>{t.cancel}</button>
-        </div>
-      </div>}
 
-      {/* EDIT ASSIGNED ORDERS */}
-      {showEditAssigned&&editAssignedSup&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:150,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowEditAssigned(false),setEditAssignedSup(null))}>
-        <div style={{background:bgC,borderRadius:16,padding:28,width:580,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}>✏️ {rtl?"تعديل الطلبات المسندة":"Edit Assigned Orders"}</h2>
-          <p style={{color:tm,fontSize:13,margin:"0 0 16px"}}>🏭 {editAssignedSup.name}</p>
-          <div style={{fontSize:12,fontWeight:600,color:tm,marginBottom:8}}>{rtl?"الطلبات المحددة حالياً — أضف أو أزل:":"Currently assigned — add or remove:"}</div>
-          <div style={{maxHeight:360,overflowY:"auto",border:"1px solid "+bc,borderRadius:10,marginBottom:16}}>
-            {orders.map(o=>{
-              const isSelected=editAssignedSelected.includes(o.id);
-              const isOtherSup=o.supplier&&o.supplier!==editAssignedSup.name;
-              return <label key={o.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderBottom:"1px solid "+bc,cursor:isOtherSup?"not-allowed":"pointer",background:isSelected?"#EEF2FF":isOtherSup?"#FAFAFA":"transparent",opacity:isOtherSup?0.5:1}}>
-                <input type="checkbox" checked={isSelected} disabled={isOtherSup} onChange={e=>setEditAssignedSelected(p=>e.target.checked?[...p,o.id]:p.filter(x=>x!==o.id))} style={{width:16,height:16}}/>
-                <span style={{fontWeight:700,color:"#E05E5C",minWidth:90,fontSize:12}}>{o.id}</span>
-                <span style={{fontSize:13,flex:1}}>{o.customer||o.phone}</span>
-                <span style={{fontSize:12}}>{o.jackets} {rtl?"جاكيت":"jkts"}</span>
-                <Badge label={sl(o.status)} color={sc(o.status).color} background={sc(o.status).bg}/>
-                {isOtherSup&&<span style={{fontSize:10,color:tm,whiteSpace:"nowrap"}}>→ {o.supplier}</span>}
-              </label>;
-            })}
-          </div>
-          <div style={{background:C.slateLight,borderRadius:8,padding:"10px 14px",marginBottom:16,display:"flex",justifyContent:"space-between",fontSize:13}}>
-            <span style={{color:tm}}>{rtl?"محدد:":"Selected:"} <b style={{color:tp}}>{editAssignedSelected.length}</b></span>
-            <span style={{color:tm}}>{rtl?"إجمالي الجاكيتات:":"Total jackets:"} <b style={{color:"#202F4D"}}>{orders.filter(o=>editAssignedSelected.includes(o.id)).reduce((s,o)=>s+o.jackets,0)}</b></span>
-          </div>
-          <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
-            <button onClick={()=>{setShowEditAssigned(false);setEditAssignedSup(null);}} style={{border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"9px 18px",cursor:"pointer",color:tp}}>{t.cancel}</button>
-            <button onClick={async()=>{
-              if(!can("suppliers"))return;
-              const supName=editAssignedSup.name;
-              const targets=orders.filter(o=>editAssignedSelected.includes(o.id)||o.supplier===supName);
-              try {
-                for(const o of targets){
-                  const supplier=editAssignedSelected.includes(o.id)?supName:"";
-                  if(o.supplier===supplier)continue;
-                  const saved=await updateRecord(supabase,"orders",o.id,{supplier,updated:new Date().toISOString().slice(0,10)});
-                  setOrders(prev=>prev.map(x=>x.id===o.id?{...x,supplier:saved.supplier,updated:saved.updated}:x));
-                }
-                setShowEditAssigned(false);setEditAssignedSup(null);
-                showT(rtl?"تم تحديث الطلبات!":"Orders updated!");
-              } catch(error){showT((rtl?"تعذر حفظ بعض الإسنادات: ":"Some assignments could not be saved: ")+error.message,"error");}
-            }} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"9px 22px",fontWeight:700,cursor:"pointer"}}>{rtl?"حفظ التعديلات":"Save Changes"}</button>
-          </div>
-        </div>
-      </div>}
+      {showChangeSup&&changeSupOrder&&can("suppliers")&&<VendorSheet {...{rtl,t,suppliers}} o={changeSupOrder}
+        close={()=>{setShowChangeSup(false);setChangeSupOrder(null)}} error={errorMsg} save={saveVendor}/>}
+      {showEditAssigned&&editAssignedSup&&can("suppliers")&&<AssignmentSheet {...{rtl,t,orders,suppliers}} editing={editAssignedSup}
+        selected={editAssignedSelected} select={setEditAssignedSelected} close={()=>{setShowEditAssigned(false);setEditAssignedSup(null)}}
+        error={errorMsg} save={saveRoster}/>}
 
       {recordEditor&&currentUser?.role==="admin"&&<RecordEditor {...recordEditor} rtl={rtl} onClose={()=>setRecordEditor(null)}/>}
 
       {/* EDIT ORDER MODAL */}
       {showEditOrder&&editOrderTarget&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowEditOrder(false),setEditOrderTarget(null))}>
         <div style={{background:bgC,borderRadius:16,padding:32,width:520,maxWidth:"95vw",maxHeight:"90vh",overflowY:"auto"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}>✏️ {rtl?"تعديل الطلب":"Edit Order"}</h2>
+          <h2 style={{margin:"0 0 6px",fontSize:18,fontWeight:800}}><UIIcon name="orders"/> {rtl?"تعديل الطلب":"Edit Order"}</h2>
           <p style={{color:tm,fontSize:13,margin:"0 0 20px"}}>{editOrderTarget.id}</p>
           <label style={{display:"block",marginBottom:12}}><span style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{t.orderDate} *</span><input type="date" required value={editOrderForm.date} onChange={e=>setEditOrderForm(p=>({...p,date:e.target.value}))} style={IS}/><span style={{display:"block",fontSize:11,color:tm,marginTop:5}}>{rtl?"تاريخ الطلب الأصلي — يُستخدم لحساب عمر الطلب.":"Original order date — used to calculate order age."} {isOrderDate(editOrderForm.date)&&orderAgeLabel(editOrderForm.date,rtl)}</span></label>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:8}}>
@@ -2721,7 +2415,7 @@ export default function App(){
         const info=extractOrderNum(renumberTarget.id);
         return <div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:150,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&!renumbering&&(setShowRenumber(false),setRenumberTarget(null))}>
           <div style={{background:bgC,borderRadius:16,padding:28,width:400,maxWidth:"90vw"}}>
-            <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}>🔢 {rtl?"تعديل رقم الطلب":"Renumber Order"}</h2>
+            <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}><UIIcon name="accounts"/> {rtl?"تعديل رقم الطلب":"Renumber Order"}</h2>
             <p style={{color:tm,fontSize:13,margin:"0 0 16px"}}>{rtl?"الرقم الحالي:":"Current ID:"} <b style={{color:"#E05E5C"}}>{renumberTarget.id}</b></p>
             {!info?<p style={{color:"#E05E5C",fontSize:13}}>{rtl?"رقم هذا الطلب لا يطابق صيغة الترقيم الحالية، لا يمكن تعديله بهذه الطريقة.":"This order's ID doesn't match the current numbering format, can't renumber this way."}</p>:<>
               <div style={{background:"#FFF7ED",border:"1px solid #FDE68A",borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:12,color:"#92400E"}}>
@@ -2743,7 +2437,7 @@ export default function App(){
       {showRefundRequest&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(15,23,42,.68)",zIndex:210,display:"flex",alignItems:"center",justifyContent:"center",padding:16}} onClick={e=>e.target===e.currentTarget&&setShowRefundRequest(false)}>
         <div style={{background:bgC,color:tp,borderRadius:18,width:520,maxWidth:"100%",maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 70px rgba(0,0,0,.3)"}}>
           <div style={{padding:"22px 24px 16px",borderBottom:"1px solid "+bc,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div><h2 style={{margin:0,fontSize:19}}>↩️ {rtl?"طلب تعويض":"Compensation Request"}</h2><p style={{margin:"5px 0 0",fontSize:12,color:tm}}>{rtl?"يرسل إلى المدير للمراجعة والاعتماد":"Sent to the manager for review and approval"}</p></div>
+            <div><h2 style={{margin:0,fontSize:19}}><UIIcon name="refunds"/> {rtl?"طلب تعويض":"Compensation Request"}</h2><p style={{margin:"5px 0 0",fontSize:12,color:tm}}>{rtl?"يرسل إلى المدير للمراجعة والاعتماد":"Sent to the manager for review and approval"}</p></div>
             <button onClick={()=>setShowRefundRequest(false)} style={{border:0,background:"transparent",color:tm,fontSize:24,cursor:"pointer"}}>×</button>
           </div>
           <div style={{padding:24,display:"grid",gap:17}}>
@@ -2771,27 +2465,13 @@ export default function App(){
       </div>}
 
       {/* BULK STATUS CHANGE MODAL */}
-      {showBulkActions&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:150,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&setShowBulkActions(false)}>
-        <div style={{background:bgC,borderRadius:16,padding:28,width:380,maxWidth:"90vw"}}>
-          <h2 style={{margin:"0 0 6px",fontSize:17,fontWeight:800}}>🔄 {rtl?"تغيير حالة الطلبات":"Change Orders Status"}</h2>
-          <p style={{color:tm,fontSize:13,margin:"0 0 16px"}}>{rtl?`${selectedOrderIds.length} طلب محدد`:`${selectedOrderIds.length} orders selected`}</p>
-          <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:320,overflowY:"auto"}}>
-            {t.statuses.map((sName,i)=>{
-              const sid=i+1,s2=sc(sid);
-              return <button key={sid} onClick={async()=>{
-                const d=new Date().toISOString().slice(0,10);
-                try{await supabase.from("orders").update({status:sid,updated:d}).in("id",selectedOrderIds);}catch(e){}
-                setOrders(prev=>prev.map(o=>selectedOrderIds.includes(o.id)?{...o,status:sid,updated:d}:o));
-                setShowBulkActions(false);setSelectedOrderIds([]);
-                showT(rtl?"تم تحديث الحالة!":"Status updated!");
-              }} style={{display:"flex",alignItems:"center",gap:8,background:s2.bg,color:s2.color,border:"none",borderRadius:8,padding:"10px 14px",fontWeight:700,cursor:"pointer",fontSize:13,textAlign:"left"}}>
-                <span style={{width:8,height:8,borderRadius:"50%",background:s2.color}}/>{sName}
-              </button>;
-            })}
-          </div>
-          <button onClick={()=>setShowBulkActions(false)} style={{width:"100%",marginTop:16,border:"1px solid "+bc,background:"transparent",borderRadius:8,padding:"9px",cursor:"pointer",color:tp}}>{t.cancel}</button>
-        </div>
-      </div>}
+
+      {showBulkActions&&can("orders")&&<StatusSheet {...{rtl,t}} orders={orders.filter(o=>selectedOrderIdSet.has(o.id))}
+        close={()=>setShowBulkActions(false)} save={async sid=>{
+          const saved=await applyStatus(selectedOrderIds,sid);
+          if(saved){setShowBulkActions(false);setSelectedOrderIds([]);}
+          return saved;
+        }}/>}
 
       {/* PRINT MODAL */}
       {showPrint&&printO&&<div data-enter-scope="" className="ui-modal-layer" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&(setShowPrint(false),setPrintO(null))}>
@@ -2836,7 +2516,7 @@ export default function App(){
             <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #E2E8F0",textAlign:"center",fontSize:10,color:C.slate}}>{t.printFooter}</div>
           </div>
           <button onClick={()=>openPrint(printO,t.printTitle+" - "+printO.id,false)} style={{width:"100%",background:"#202F4D",color:"#fff",border:"none",borderRadius:10,padding:"13px",fontWeight:800,cursor:"pointer",fontSize:15}}>
-            🖨️ {rtl?"فتح للطباعة":"Open Print Window"}
+            <UIIcon name="documents"/> {rtl?"فتح للطباعة":"Open Print Window"}
           </button>
         </div>
       </div>}

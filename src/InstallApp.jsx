@@ -1,10 +1,11 @@
-import {useRef, useState, useSyncExternalStore} from 'react';
+import {useId, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {installController, installationPlatform} from './pwaInstall';
 
 export default function InstallApp({rtl = false}) {
   const {installed, canPrompt} = useSyncExternalStore(installController.subscribe, installController.getSnapshot);
   const dialog = useRef(null);
+  const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const platform = installationPlatform(window.navigator);
@@ -53,10 +54,10 @@ export default function InstallApp({rtl = false}) {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
       {rtl ? 'إضافة للشاشة الرئيسية' : 'Add to Home Screen'}
     </button>
-    {createPortal(<dialog ref={dialog} className="install-app-dialog" dir={rtl ? 'rtl' : 'ltr'} aria-labelledby="install-app-title" onClick={event => {if (event.target === dialog.current) dialog.current.close();}}>
+    {createPortal(<dialog ref={dialog} className="install-app-dialog" dir={rtl ? 'rtl' : 'ltr'} aria-labelledby={titleId} onClick={event => {if (event.target === dialog.current) dialog.current.close();}}>
       <div className="install-app-heading">
         <img src="/pwa/icon-192.png?v=brand-2" width="56" height="56" alt=""/>
-        <div><span className="install-app-brand">THAWB / ثوب</span><h2 id="install-app-title">{rtl ? 'ثوب، بلمسة واحدة' : 'THAWB, one tap away'}</h2></div>
+        <div><span className="install-app-brand">THAWB / ثوب</span><h2 id={titleId}>{rtl ? 'ثوب، بلمسة واحدة' : 'THAWB, one tap away'}</h2></div>
         <button type="button" className="install-app-close" onClick={() => dialog.current.close()} aria-label={rtl ? 'إغلاق' : 'Close'}>×</button>
       </div>
       <p>{rtl ? 'أضف أيقونة ثوب لشاشتك الرئيسية للوصول إلى طلباتك بسهولة.' : 'Add THAWB to your home screen for easy access to your orders.'}</p>

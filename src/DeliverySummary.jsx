@@ -1,5 +1,5 @@
 export default function DeliverySummary({summary, rtl, format, background, border, text, muted}) {
-  return <section style={{marginBottom:20}} aria-label={rtl?"حسابات التوصيل":"Delivery accounts"}>
+  return <section className="delivery-cards" style={{marginBottom:20}} aria-label={rtl?"حسابات التوصيل":"Delivery accounts"}>
     <h3 style={{fontSize:15,margin:"0 0 10px"}}>{rtl?"حسابات التوصيل":"Delivery accounts"}</h3>
     <p style={{fontSize:12,color:muted,margin:"0 0 12px"}}>{rtl?"تشمل «التوصيل مدفوع» فقط. يُعتبر التوصيل مدفوعاً للشركة عند «جاري الشحن» أو «تم التسليم».":"Only orders with delivery paid are included. Shipping and delivered orders count as paid to the carrier."}</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
