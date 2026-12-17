@@ -1,5 +1,10 @@
 const paths = {"dashboard": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", "orders": "M8 4H5v17h14V4h-3 M8 3h8v4H8z M8 12h8 M8 16h5", "errors": "M14 6a5 5 0 0 0-6 6L3 17l4 4 5-5a5 5 0 0 0 6-6l-4 4-4-4z", "refunds": "M9 5 4 10l5 5 M4 10h10a6 6 0 0 1 0 12", "suppliers": "M3 21V10l6 3V7l6 3V3h6v18z M7 17h1 M12 17h1 M17 17h1", "reports": "M4 3v18h17 M8 16v-4 M13 16V8 M18 16V5", "documents": "M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6", "users": "M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3 M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M18 3a4 4 0 0 1 0 8 M22 21v-3a4 4 0 0 0-3-4", "expenses": "M3 5h18v14H3z M3 9h18 M15 14h3", "accounts": "M5 3h14v18H5z M8 6h8 M8 11h1 M12 11h1 M16 11h1 M8 15h1 M12 15h1 M16 15h1 M8 18h1 M12 18h1 M16 18h1", "settings": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"}
 Object.assign(paths, {
+  printer: "M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1",
+  filter: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  camera: "M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  chevron: "m9 5 7 7-7 7",
+  jacket: "M8 3 3.5 6 2 17.5l3.5.5L7 10v11h10V10l1.5 8 3.5-.5L20.5 6 16 3M8 3l4 4 4-4M8 3h8M12 7v14M7 18h10",
   pause: "M9 5v14M15 5v14",
   play: "M7 4v16l12-8z",
   arrow: "M4 12h16m-7-7 7 7-7 7",

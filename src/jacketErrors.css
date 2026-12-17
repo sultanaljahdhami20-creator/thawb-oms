@@ -1,4 +1,378 @@
-.je{--je-bg:#fff;--je-text:#202f4d;--je-muted:#65738a;--je-border:#dde4ed;color:var(--je-text)}.je-dark{--je-bg:#17243c;--je-text:#edf2fa;--je-muted:#a9b6cb;--je-border:#34445e}.je button,.je input,.je select,.je textarea{font:inherit;color:inherit}.je button,.je select,.je input,.je textarea{border:1px solid var(--je-border);border-radius:8px;padding:9px 12px;background:var(--je-bg)}.je button{cursor:pointer}.je button:disabled{opacity:.55;cursor:wait}.je button:focus-visible,.je input:focus-visible,.je select:focus-visible,.je textarea:focus-visible{outline:3px solid #67b9d0;outline-offset:2px}.je-heading,.je-rowhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.je-heading h1{font-size:24px;margin:0}.je-heading p,.je-muted,.je-meta,small{color:var(--je-muted)}.je-heading p{font-size:13px}.je-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 18px}.je-tabs button{white-space:nowrap;display:flex;gap:10px;align-items:center}.je-tabs b{padding:2px 7px;background:#e9edf3;color:#334660;border-radius:6px;font-size:12px}.je-tabs .selected{background:#202f4d;color:white;border-color:#202f4d}.je-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.je-filters>input{flex:1;min-width:190px}.je-filters label{display:grid;gap:4px;font-size:12px}.je-list{display:grid;gap:14px}.je-row{background:var(--je-bg);border:1px solid var(--je-border);border-inline-start:4px solid #d99339;border-radius:12px;padding:20px}.je-row.state-new{border-inline-start-color:#7385ca}.je-row.state-resolved{border-inline-start-color:#3d946a}.je-row.state-paused,.je-row.state-rejected{border-inline-start-color:#8995a5}.je-row h3{font-size:16px;margin:14px 0 8px}.je-row p{margin:8px 0;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.je-badge{border:1px solid var(--je-border);padding:5px 10px;border-radius:7px;font-size:12px;font-weight:700}.je-stage{font-weight:700;color:#b87925}.je-note{background:rgba(128,149,175,.09);padding:12px 14px;border-radius:8px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.je-note small{display:block;margin-top:6px}.je-meta{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:12px;margin:14px 0}.je-actions{display:flex;gap:8px;flex-wrap:wrap}.je .je-primary{background:#202f4d;color:white}.je-warning{color:#b87925}.je-error{color:#dc4545}.je-empty{padding:50px;text-align:center;border:1px dashed var(--je-border);border-radius:12px}.je-overlay,.je-zoom{position:fixed;inset:0;background:#071224aa;z-index:130;display:flex;align-items:center;justify-content:center;padding:18px}.je-modal{width:620px;max-width:100%;max-height:90vh;overflow:auto;background:var(--je-bg);border:1px solid var(--je-border);border-radius:14px;padding:24px}.je-modal header{display:flex;justify-content:space-between;align-items:center;gap:12px}.je-modal h2{font-size:18px}.je-modal footer{display:flex;justify-content:end;gap:10px;margin-top:22px}.je-form{display:grid;gap:15px}.je-form label{display:grid;gap:6px}.je-form input,.je-form select,.je-form textarea{width:100%;box-sizing:border-box}.je-form textarea{min-height:85px;resize:vertical}.je-form input[type=checkbox]{width:auto}.je-form details label{margin-top:12px}.je-upload input{margin-top:8px}.je-thumbs,.je-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:10px}.je-thumbs img,.je-gallery img{width:100%;height:120px;object-fit:cover;border-radius:7px}.je-thumbs input{width:100%;box-sizing:border-box}.je-gallery button{padding:5px;overflow-wrap:anywhere}.je-event{border-inline-start:2px solid var(--je-border);padding:5px 15px;margin-top:12px}.je-event p{white-space:pre-wrap;overflow-wrap:anywhere}.je-zoom{z-index:160;flex-direction:column;color:white}.je-zoom img{max-width:95vw;max-height:78vh;object-fit:contain}.je-zoom button{margin-bottom:12px}.je-zoom p{color:white}@media(max-width:600px){.je-row{padding:14px}.je-heading>select{width:100%}.je-filters label{flex:1;min-width:120px}.je-filters label input{min-width:0;width:100%;box-sizing:border-box}.je-meta{flex-direction:column;gap:5px}.je-modal{padding:16px}.je-actions button{flex:1}.je-tabs button{font-size:13px}.je-rowhead strong{font-size:14px}}
-.je-factory-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px}.je-factory-issue{border:1px solid var(--je-border);border-radius:10px;padding:14px;display:grid;gap:12px}.je-factory-issue h3{margin:0}.je-factory-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.je-factory-photo{display:grid;gap:8px;font-size:12px;min-width:0}.je-factory-photo img{width:100%;height:125px;object-fit:contain;background:rgba(128,149,175,.08)}.je-factory-photo input{width:100%;padding:5px;font-size:11px}@media(max-width:600px){.je-factory-photos{grid-template-columns:1fr}.je-factory-photo img{height:160px}}
-.je-photo-editor{display:grid;gap:8px;min-width:0}.je-photo-editor canvas{display:block;max-width:100%;height:auto;max-height:180px;object-fit:contain;justify-self:center;background:#f3f5f8}.je-photo-editor p{margin:4px 0}.je-photo-editor label{font-size:11px;display:grid;gap:3px}.je-photo-editor input[type=range]{padding:0;width:100%;min-width:0}.je-photo-editor .je-actions{display:grid;grid-template-columns:1fr}.je-factory-photo details summary{cursor:pointer;color:var(--je-muted)}.je-factory-photo details button{width:100%;margin-top:6px}.je-photo-sources{display:grid;gap:12px;border-top:1px solid var(--je-border);padding-top:10px}
-.je-location-filter{display:flex;flex-wrap:wrap;gap:12px;padding:18px 0}.je-location-filter label{display:grid;gap:7px;font-size:13px;min-width:210px}.je-location-filter label:first-child{flex:1;font-weight:700}.je-row-actions{align-items:start;border-top:1px solid var(--je-border);padding-top:14px}.je-more{flex-basis:100%}.je-more summary{cursor:pointer;color:var(--je-muted);padding:8px 0;width:fit-content}.je-more[open]>.je-actions{padding:10px 0}.je-factory-photo img{height:190px}@media(max-width:600px){.je-location-filter label{width:100%;min-width:0}}
+.je {
+  --je-bg: var(--paper, var(--sheet, #fff));
+  --je-soft: var(--soft, var(--wash, #f4f6f9));
+  --je-text: var(--ink, #172640);
+  --je-muted: var(--muted, #586981);
+  --je-border: var(--line, #e3e8ef);
+  --je-link: var(--accent, #b74240);
+  --je-button: #202f4d;
+  --je-blue: #305e9b;
+  --je-green: #13745f;
+  --je-amber: #925406;
+  color: var(--je-text);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.je-dark {
+  --je-button: #3b567d;
+  --je-blue: #a8cdff;
+  --je-green: #77dcc4;
+  --je-amber: #f8c77d;
+  --je-link: #ff9996;
+  color-scheme: dark;
+}
+.je :is(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  background: var(--je-bg);
+  border: 1px solid var(--je-border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.je :is(button, .je-upload) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.je button:disabled { opacity: .54; cursor: default }
+.je button:enabled:hover, .je .je-upload:hover { background: var(--je-soft); border-color: var(--je-muted) }
+.je button.je-primary { background: var(--je-button); color: white; border-color: var(--je-button) }
+.je button.je-primary:enabled:hover { background: #344e78; border-color: #344e78 }
+.je button.je-icon, .je button.je-link { padding: 4px; background: transparent; border: 0 }
+.je button.je-icon { width: 38px; color: var(--je-muted) }
+.je .je-link, .je .je-danger, .je .je-error { color: var(--je-link) }
+.je .je-warning { color: var(--je-amber) }
+.je :is(button, summary, a, input, textarea, select):focus-visible, .je .je-upload:focus-within {
+  outline: 3px solid var(--coral, #e05e5c);
+  outline-offset: 2px;
+}
+.je.je button > svg, .je svg { width: 18px; height: 18px; flex-shrink: 0; vertical-align: middle; margin: 0 }
+.je .je-forward { display: inline-flex; align-items: center; color: var(--je-muted) }
+.je[dir=rtl] .je-forward { transform: rotate(180deg) }
+.je small { color: var(--je-muted); font-size: 12px }
+.je :is(h1, h2, h3, p) { margin: 0 }
+.je .je-rowhead, .je-heading, .je-bar, .je-customer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.je-rowhead, .je-customer { flex-wrap: wrap }
+.je-actions, .je-heading > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+
+/* One queue with one set of controls for the list and its print output. */
+.je-desk { container: reports / inline-size; min-width: 0 }
+.je .je-heading { margin-bottom: 18px }
+.je .je-heading h1 { font-size: 27px; line-height: 1.5 }
+.je .je-heading button { min-height: 43px; padding-inline: 16px; white-space: nowrap }
+.je-board {
+  --inset: 20px;
+  border: 1px solid var(--je-border);
+  border-radius: 17px;
+  background: var(--je-bg);
+  box-shadow: var(--shadow, none);
+  scroll-margin-top: 12px;
+}
+.je-bar { margin-inline: var(--inset); border-bottom: 1px solid var(--je-border) }
+.je-queues { display: flex; gap: 22px }
+.je .je-queues button {
+  position: relative; background: transparent; border: 0; padding: 0 2px; min-height: 56px;
+  color: var(--je-muted); white-space: nowrap;
+}
+.je .je-queues button:is(:hover, [aria-pressed=true]) {
+  background: transparent; color: var(--je-text); box-shadow: none;
+}
+.je .je-queues button[aria-pressed=true]::after {
+  content: ''; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 3px;
+  background: var(--coral, #e05e5c);
+}
+.je-queues b, .je-refine b {
+  border-radius: 7px; padding: 2px 7px; font-size: 12px; font-weight: 650;
+  background: var(--je-soft); color: var(--je-muted);
+}
+.je-queues [aria-pressed=true] b, .je-refine b {
+  color: var(--je-link); background: color-mix(in srgb, var(--je-link) 9%, var(--je-bg));
+}
+.je-totals { font-size: 12px; color: var(--je-muted); display: flex; gap: 14px }
+.je-totals strong { color: var(--je-text); margin-inline-start: 4px }
+.je-controls, .je-advanced:not([hidden]) { display: grid; align-items: center; gap: 10px }
+.je-controls {
+  grid-template-columns: minmax(0, 1fr) minmax(195px, 24%) minmax(128px, 16%) auto;
+  padding: 15px var(--inset);
+}
+.je-controls > *, .je-advanced > *, .je-form > *, .je-pair > *, .je-columns > * { min-width: 0 }
+.je-controls :is(input, select, button), .je-search input { width: 100%; height: 42px }
+.je-search { display: flex; align-items: center; position: relative; color: var(--je-muted) }
+.je-search > svg { position: absolute; inset-inline-start: 13px; pointer-events: none }
+.je .je-search input[type=search] {
+  padding-inline: 40px 34px !important; color: var(--je-text); background: var(--je-soft) !important;
+}
+.je-search input::-webkit-search-cancel-button { display: none }
+.je-search input::placeholder { color: var(--je-muted); opacity: 1 }
+.je .je-search button {
+  position: absolute; inset-inline-end: 3px; width: 32px; height: 36px; min-height: 36px;
+  border: 0; background: transparent; padding: 0;
+}
+.je .je-refine[aria-expanded=true] { box-shadow: inset 0 0 0 1px var(--je-muted); color: var(--je-link) }
+.je-advanced:not([hidden]) {
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  padding: 0 var(--inset) 14px;
+}
+.je-advanced label, .je-form label { display: grid; gap: 6px; font-size: 13px; min-width: 0 }
+.je-advanced :is(select, input), .je-form :is(input, select, textarea) { width: 100%; min-width: 0 }
+.je label.je-check { display: flex; align-items: center; gap: 8px; grid-column: 1/-1; cursor: pointer }
+.je .je-check input[type=checkbox] { width: 17px; height: 17px; margin: 0; flex: none }
+.je-applied { display: flex; align-items: center; flex-wrap: wrap; padding: 0 var(--inset) 8px; gap: 8px; font-size: 12px }
+.je-applied button.je-link { margin-inline-start: auto; min-height: 30px; padding: 0 3px }
+
+/* Each report keeps its own identity, even for the same order. */
+.je-columns {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 1.34fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 144px;
+  gap: 18px;
+  align-items: center;
+  padding: 14px var(--inset);
+  font-size: 13px;
+}
+.je-headings { background: var(--je-soft); font-size: 12px; color: var(--je-muted); font-weight: 600; padding-block: 11px }
+.je-case { position: relative; line-height: 1.6; overflow-wrap: anywhere }
+.je-case + .je-case, .je-board > nav { border-top: 1px solid var(--je-border) }
+.je-case:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit }
+.je-case:hover, .je-case:focus-within { background: color-mix(in srgb, var(--je-soft) 66%, var(--je-bg)) }
+.je-identity, .je-issue, .je-progress, .je-follow { display: grid; justify-items: start; gap: 4px }
+.je-identity { gap: 1px }
+.je-identity strong { font-size: 14px }
+.je-code { color: var(--je-link); font-size: 12px; font-weight: 650; letter-spacing: .02em }
+.je-issue > div, .je-place { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px }
+.je-quantity { display: inline-flex; align-items: center; gap: 4px; color: var(--je-muted); font-size: 12px; font-weight: 550; white-space: nowrap }
+.je .je-quantity svg { width: 16px; height: 16px }
+.je-clamp {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; min-width: 0; max-width: 100%;
+}
+.je-issue .je-clamp, .je-progress > span:not(.je-state), .je-follow small { font-size: 12px }
+.je-issue .je-clamp { color: var(--je-muted) }
+.je-follow b { display: inline-block; margin-inline-end: 4px; font-weight: 550; color: var(--je-muted); font-size: 11px }
+.je-state {
+  --tone: var(--je-muted);
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; font-size: 12px;
+  border-radius: 8px; color: var(--tone); background: color-mix(in srgb, var(--tone) 9%, var(--je-bg));
+  font-weight: 650; line-height: 1.5;
+}
+.je-state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none }
+.je-state[data-state=new] { --tone: var(--je-link) }
+.je-state[data-state=active] { --tone: var(--je-blue) }
+.je-state:is([data-state=paused], [data-state=refund]) { --tone: var(--je-amber) }
+.je-state[data-state=resolved] { --tone: var(--je-green) }
+.je-tools { display: flex; justify-content: end; align-items: center; gap: 6px }
+.je-tools .je-update, .je-tools .je-icon { position: relative; z-index: 1; min-height: 36px }
+.je-tools .je-update { padding: 6px 12px }
+.je-tools .je-icon { width: 29px }
+.je-tools .je-view { padding: 0; width: 28px; border: 0; background: transparent; min-height: 36px }
+.je-view > span:first-child { display: none }
+.je .je-view::after { content: ''; position: absolute; inset: 0; border-radius: 9px }
+.je .je-view:active { transform: none; translate: none }
+.je .je-view:focus-visible::after { outline: 2px solid var(--je-blue); outline-offset: -2px }
+.je-empty { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 50px 16px }
+.je .je-empty svg { width: 34px; height: 34px; color: var(--je-muted) }
+.je-board > nav { font-size: 13px }
+
+@container reports (max-width: 930px) {
+  .je-board { --inset: 15px }
+  .je-columns { gap: 12px; grid-template-columns: 1fr 1.15fr 1.15fr 1.25fr 110px }
+  .je-tools { gap: 3px }
+  .je-tools .je-view { width: 22px }
+  .je-tools .je-update { padding-inline: 7px }
+  .je-heading > div { gap: 6px }
+  .je-controls { grid-template-columns: minmax(0, 1fr) 29% 130px auto; gap: 8px }
+}
+@container reports (max-width: 750px) {
+  .je-controls { grid-template-columns: minmax(0, 1fr) minmax(115px, 34%) auto }
+  .je-search { grid-column: 1/-1 }
+  .je-advanced:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .je-headings { display: none }
+  .je-identity { grid-area: customer }
+  .je-issue { grid-area: issue }
+  .je-progress { grid-area: progress; justify-items: end; text-align: end }
+  .je-follow { grid-area: follow }
+  .je-columns.je-case {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "customer progress" "issue follow" "tools tools";
+    align-items: start; border-top: 1px solid var(--je-border); gap: 10px 15px;
+    padding-block: 16px;
+  }
+  .je-tools { grid-area: tools; justify-content: start; gap: 8px }
+  .je-tools .je-update, .je-tools .je-icon { min-height: 40px; padding-inline: 14px; width: auto }
+  .je-tools .je-view { width: auto; padding: 0 4px; margin-inline-start: auto; gap: 3px }
+  .je-view > span:first-child { display: inline }
+  .je .je-heading h1 { font-size: 22px !important }
+  .je .je-heading { margin-bottom: 14px }
+}
+@container reports (max-width: 590px) {
+  .je-bar { flex-direction: column; gap: 0; border: 0 }
+  .je-queues { width: 100%; justify-content: space-between; gap: 5px }
+  .je-queues button { gap: 5px; font-size: 12px }
+  .je-totals { width: 100%; border-top: 1px solid var(--je-border); padding-top: 10px }
+  .je-print span { display: none }
+  .je-controls { padding-top: 9px }
+  .je .je-heading h1 { font-size: 19px !important }
+  .je .je-heading button { padding-inline: 10px; gap: 4px }
+  .je .je-heading { gap: 4px }
+  .je-columns.je-case {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "customer progress" "issue issue" "follow follow" "tools tools";
+    gap: 10px;
+  }
+  .je-identity small { font-size: 12px }
+  .je-issue > div { gap: 12px }
+  .je-follow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px }
+  .je-follow small { font-size: 11px }
+  .je-issue .je-clamp { font-size: 13px }
+  .je-tools .je-update { flex: 1; max-width: 46%; background: var(--je-soft) }
+  .je-advanced :is(input,select), .je-controls select { font-size: 13px !important; padding-inline: 6px !important }
+  .je .je-controls .je-refine { gap: 5px; padding-inline: 8px !important }
+  .je-advanced input[type=date] { -webkit-appearance: none; text-align: start }
+}
+@container reports (max-width: 440px) {
+  .je-board { --inset: 12px }
+  .je-controls { grid-template-columns: 1fr 1fr; gap: 8px }
+  .je-stage-filter { grid-column: 1/-1 }
+  .je-controls .je-search input { font-size: 16px !important }
+  .je-search input::placeholder { font-size: 13px }
+  .je .je-heading h1 { font-size: 18px !important }
+  .je-heading .je-print { padding-inline: 0; width: 40px }
+  .je .je-queues button { min-height: 50px }
+  .je-queues b { font-size: 11px; padding-inline: 5px }
+}
+@container reports (max-width: 325px) {
+  .je .je-heading h1 { font-size: 16px !important }
+  .je-heading > div { gap: 4px }
+  .je .je-heading .je-primary { font-size: 12px !important; padding-inline: 7px }
+  .je-advanced:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
+  .je-queues button { font-size: 11px }
+}
+
+/* Keep the order reference and actions in reach while reviewing a long report. */
+body:has(.je-overlay) .app-main { overflow: hidden }
+.je-overlay, .je-zoom {
+  position: fixed; inset: 0; z-index: 260;
+  display: flex; justify-content: center; align-items: center;
+  padding: 16px; background: #101f3966; overscroll-behavior: contain;
+}
+.je-overlay .je-modal {
+  width: 630px; max-width: 100%; max-height: min(90dvh, 940px) !important;
+  background: var(--je-bg); border: 1px solid var(--je-border); border-radius: 20px;
+  box-shadow: 0 20px 72px #16284730;
+  display: flex; flex-direction: column; padding: 0 !important;
+  overflow: hidden !important; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere;
+  --space: 22px;
+}
+.je-modal:has(.je-factory-fields) { width: 820px }
+.je-modal > header, .je-modal > footer {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 12px var(--space); flex-shrink: 0;
+}
+.je-modal > header { border-bottom: 1px solid var(--je-border) }
+.je-modal > header h2 { font-size: 18px }
+.je-modal .je-close { flex-shrink: 0 }
+.je-modal > footer {
+  justify-content: end; border-top: 1px solid var(--je-border);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.je-modal > footer button { min-width: 100px }
+.je-modal fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0 }
+.je-modal > fieldset {
+  overflow: auto; overscroll-behavior: contain; min-height: 0;
+  padding: var(--space); scroll-padding: 12px;
+}
+.je-modal > .je-error { padding: 8px var(--space); max-height: 25dvh; overflow: auto; font-size: 13px }
+.je-modal summary { cursor: pointer; padding-block: 10px; font-size: 13px; font-weight: 650 }
+.je-modal summary::marker { color: var(--je-muted) }
+.je-form, .je-details, .je-factory-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+.je-form textarea { min-height: 84px; resize: vertical }
+.je-form details label { margin-top: 10px }
+.je-form details, .je-details > details, .je-docs { border-top: 1px solid var(--je-border) }
+.je-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.je-context, .je-summary, .je-match { background: var(--je-soft); border-radius: 12px; padding: 14px 16px }
+.je-context { font-weight: 600 }
+.je-context p { margin-top: 4px; font-size: 13px; font-weight: 400; white-space: pre-wrap }
+.je-match { display: grid; justify-items: start; gap: 9px; border-inline-start: 3px solid var(--je-amber) }
+.je-match p { color: var(--je-amber); font-size: 13px }
+.je-picker .je-search { position: sticky; top: calc(0px - var(--space)); background: var(--je-bg); padding-block: 9px; z-index: 1 }
+.je-options button {
+  width: 100%; text-align: start; border: 0; border-radius: 0; padding: 12px 6px; gap: 16px;
+  border-bottom: 1px solid var(--je-border);
+}
+.je-options button > span:first-child { display: grid; margin-inline-end: auto; gap: 3px }
+.je-options small { font-weight: 400 }
+.je-options p { padding-block: 32px; text-align: center }
+.je-customer > div { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap }
+.je-customer strong { font-size: 17px }
+.je-details a { color: var(--je-blue); text-underline-offset: 4px }
+.je-details h3 { font-size: 15px }
+.je-summary { display: grid; gap: 8px }
+.je-summary strong { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 16px }
+.je-summary p { color: var(--je-text); white-space: pre-wrap }
+.je-place { font-size: 13px }
+.je-times { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--je-muted); padding-top: 5px }
+.je-contacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px }
+.je-docs { padding-top: 14px }
+.je-event { position: relative; border-inline-start: 2px solid var(--je-border); padding: 5px 16px 14px; margin-inline-start: 4px }
+.je-event::before {
+  content: ''; position: absolute; top: 13px; inset-inline-start: -5px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--je-muted); box-shadow: 0 0 0 3px var(--je-bg);
+}
+.je-event:first-of-type::before { background: var(--je-link) }
+.je-event > div { white-space: pre-wrap }
+.je-event small { display: flex; gap: 2px 12px; align-items: center; flex-wrap: wrap; margin-top: 4px }
+.je-event button.je-link { min-height: 28px }
+
+/* The file controls stay keyboard accessible and use the native camera or picker. */
+.je-form label.je-upload {
+  position: relative; display: inline-flex; overflow: hidden;
+  border: 1px dashed var(--je-muted); border-radius: 10px; padding: 9px 14px;
+}
+.je-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.je-thumbs, .je-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(134px,100%), 1fr)); gap: 10px; margin-top: 10px }
+.je-thumbs > div, .je-gallery button { display: grid; gap: 6px; padding: 5px; min-width: 0; text-align: start }
+.je-thumbs img, .je-gallery img { width: 100%; height: 120px; border-radius: 7px; background: var(--je-soft); object-fit: contain }
+.je-gallery span { font-weight: 400; font-size: 12px; text-align: center }
+.je-zoom { z-index: 300; background: #091327eb; flex-direction: column; gap: 14px; overflow-wrap: anywhere }
+.je-zoom img { min-height: 0; max-width: 100%; max-height: 78dvh; object-fit: contain }
+.je-zoom p, .je-zoom [role=alert] { color: white; max-height: 18dvh; overflow: auto }
+.je-factory-issue { padding: 14px; border: 1px solid var(--je-border); border-radius: 12px; display: grid; gap: 12px; min-width: 0 }
+.je-factory-issue .je-factory-issue { background: var(--je-soft); border: 0 }
+.je-factory-issue h2 { font-size: 17px }
+.je-factory-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.je-factory-photo, .je-photo-editor, .je-photo-sources { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; font-size: 12px }
+.je-factory-photo img { width: 100%; height: 185px; object-fit: contain }
+.je-factory-photo input[type=file] { font-size: 12px !important; padding: 6px }
+.je-factory-photo details button { width: 100%; margin-top: 6px }
+.je-photo-editor canvas { max-width: 100%; max-height: 190px; height: auto; object-fit: contain; justify-self: center }
+.je-photo-editor input[type=range] { padding: 0 !important }
+.je-photo-editor .je-actions { display: grid }
+@media (max-width: 700px) {
+  .je-overlay { align-items: end; padding: 0 }
+  .je-overlay .je-modal { --space: 16px; width: 100%; max-height: 94dvh !important; border-radius: 20px 20px 0 0 }
+  .je-modal > header { padding-block: 8px }
+  .je-modal > fieldset:last-child { padding-bottom: max(var(--space), env(safe-area-inset-bottom)) }
+  .je-modal > footer button, .je-actions > :is(button, label) { flex: 1 1 auto }
+  .je-modal [data-enter-submit]::after { display: none }
+  .je-factory-photos { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .je-factory-issue { padding: 10px; grid-template-columns: minmax(0, 1fr) }
+  .je-customer { gap: 3px 16px }
+  .je-summary { padding: 12px }
+  .je-docs button { flex-basis: 100% }
+  .je-options button { gap: 8px }
+}
+@media (max-width: 440px) {
+  .je-pair { grid-template-columns: minmax(0, 1fr) }
+  .je-details > .je-actions button { flex-basis: 100% }
+  .je-summary strong { font-size: 14px }
+  .je-options small { font-size: 11px }
+}

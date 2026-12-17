@@ -93,67 +93,178 @@ export function mergedTarget(report) {
   const target=Number(link?.target_id);
   return Number.isInteger(target)&&target>0&&target<Number(report.id)?target:null;
 }
-export function reportRows(orders, reports, {includeMerged=false}={}) {
-  const byId=new Map(reports.map(r=>[Number(r.id),r]));
-  const rootId=report=>{let root=report;while(mergedTarget(root)&&byId.has(mergedTarget(root)))root=byId.get(mergedTarget(root));return Number(root.id);};
-  const rows = reports.filter(r=>{
-    const order=orders.find(o=>o.id===r.order_id);
-    const dismissed=order?.error_dismissed_at;
-    return (!dismissed || Date.parse(r.created_at)>Date.parse(dismissed)) && (includeMerged||rootId(r)===Number(r.id));
-  }).map(r => {
-    const order = orders.find(o => o.id === r.order_id) || {
-      id: r.order_id,
-      customer: r.customer_name,
-      phone: r.customer_phone
+export function isClosed(wf) {
+  return ['resolved', 'rejected', 'cancelled'].includes(wf.state) ||
+    (wf.state === 'refund' && !!wf.refundDone);
+}
+
+// A change of location starts follow-up on a new case. All other decisions
+// (particularly a hold or a refund) require an explicit change of state.
+export function moveStage(wf, stage) {
+  return { ...wf, stage, state: wf.state === 'new' && stage !== wf.stage ? 'active' : wf.state };
+}
+
+// Completing an order-only case must not reopen a refund or erase a hold.
+export function initialWorkflow(previous, kind, by, at) {
+  return {
+    type: 'workflow', state: previous?.state || 'new', stage: previous?.stage || 'review',
+    reason: previous?.reason || '', next: previous?.next || '',
+    refundDone: previous?.state === 'refund' && !!previous.refundDone,
+    kind, by, at
+  };
+}
+
+// Completed legacy reports already contain a snapshot of the order notes.
+// Keep the original arrays intact so note edits use the correct source index.
+export function originalNotes(row) {
+  return row.synthetic || array(row.notes).some(n => n.type === 'original_date_unknown')
+    ? [] : array(row.order?.errorNotes);
+}
+
+function latestTime(values) {
+  return values.reduce((latest, value) =>
+    Number.isFinite(Date.parse(value)) && (!latest || Date.parse(value) > Date.parse(latest)) ? value : latest, null);
+}
+
+export function reportRows(orders, reports, { includeMerged = false } = {}) {
+  const ordersById = new Map(orders.map(o => [o.id, o]));
+  const visible = reports.filter(r => {
+    const dismissed = ordersById.get(r.order_id)?.error_dismissed_at;
+    return !dismissed || Date.parse(r.created_at) > Date.parse(dismissed);
+  });
+  const withReports = new Set(visible.map(r => r.order_id));
+  const byId = new Map(visible.map(r => [String(r.id), r]));
+  const roots = new Map();
+  const linked = new Map();
+  for (const report of visible) {
+    let root = report;
+    // Only numeric, strictly older targets can be merge links. Independent
+    // reports can also have string IDs and must not disappear from the list.
+    for (let id = mergedTarget(root); id && byId.has(String(id)); id = mergedTarget(root)) {
+      const target = byId.get(String(id));
+      if (target.order_id !== report.order_id) break;
+      root = target;
+    }
+    if (root !== report) {
+      roots.set(report.id, root.id);
+      if (!linked.has(root.id)) linked.set(root.id, []);
+      linked.get(root.id).push(report);
+    }
+  }
+
+  const rows = [];
+  for (const r of visible) {
+    const order = ordersById.get(r.order_id) || {
+      id: r.order_id, customer: r.customer_name, phone: r.customer_phone
     };
+    if (!includeMerged && roots.has(r.id)) continue;
     const notes = array(r.notes);
-    const related=reports.filter(other=>other.id!==r.id&&rootId(other)===Number(r.id));
-    const lastFollowUp=[r.updated_at,...related.map(other=>other.updated_at)].filter(value=>Number.isFinite(Date.parse(value))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
-    return {
+    const related = linked.get(r.id) || [];
+    rows.push({
       ...r,
-      lastFollowUp,
-      merged_into:rootId(r)!==Number(r.id)?rootId(r):null,
-      relatedReports:related,
+      lastFollowUp: latestTime([r.updated_at, ...notes.map(n => n.at),
+        ...related.flatMap(other => [other.updated_at, ...array(other.notes).map(n => n.at)])]),
+      dataWarning: !!r.dataWarning || (!!mergedTarget(r) && !roots.has(r.id)),
+      merged_into: roots.get(r.id) ?? null,
+      relatedReports: related,
       created_at: notes.some(n => n.type === 'original_date_unknown') ? null : r.created_at,
       affectedJackets: Number(notes.find(n => n.type === 'affected_jackets')?.value) || Number(r.affected_jackets) || r.affectedJackets || 1,
       order,
       wf: workflow(r, order)
-    };
-  });
-  for (const o of orders) if (!reports.some(r => r.order_id === o.id) && (Number(o.status) === 13 || Number(o.errorSubStatus) > 0)) {
+    });
+  }
+  for (const o of orders) {
+    if (withReports.has(o.id) || !(Number(o.status) === 13 || Number(o.errorSubStatus) > 0)) continue;
+    const notes = array(o.errorNotes);
     const r = {
       id: `order:${o.id}`,
       order_id: o.id,
       synthetic: true,
-      notes: o.errorNotes || [],
+      relatedReports: [],
+      merged_into: null,
+      notes,
       status: 1,
-      created_at: null
+      created_at: null,
+      lastFollowUp: latestTime(notes.map(n => n.at))
     };
-    rows.push({
-      ...r,
-      order: o,
-      wf: workflow(r, o)
-    });
+    rows.push({ ...r, order: o, wf: workflow(r, o) });
   }
   return rows;
 }
+
+// Search the same way in the report list and the order picker, including
+// Arabic numerals and phone numbers with a country code or separators.
+function normalized(value) {
+  return String(value ?? '').toLowerCase()
+    .replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) & 15))
+    .replace(/[أإآ]/g, 'ا').replace(/[\u064b-\u065f\u0640]/g, '').trim();
+}
+
+export function reportSearch(search) {
+  const query = normalized(search);
+  const digits = /^[+\d\s()-]+$/.test(query) && query.replace(/\D/g, '');
+  const matches = value => normalized(value).includes(query);
+  const phone = value => {
+    if (matches(value)) return true;
+    if (!digits) return false;
+    const number = normalized(value).replace(/\D/g, '');
+    return number.includes(digits) || digits.replace(/^(?:00)?968(?=\d{8}$)/, '') === number;
+  };
+  return (order, row) => {
+    if (!query || matches(order.id) || matches(order.customer) || phone(order.phone)) return true;
+    if (!row) return false;
+    if (query.startsWith('#') && [row, ...array(row.relatedReports)].some(r => '#' + normalized(r.id) === query)) return true;
+    if (phone(row.customer_phone) || [row.order_id, row.customer_name, row.error_description, row.jacket_owner,
+      row.wf.next, row.wf.reason, ...(TYPES.find(t => t[0] === row.wf.kind) || [])].some(matches)) return true;
+    return [row, ...array(row.relatedReports)].some(report =>
+      array(report.notes).some(n => matches(n.text) || phone(n.phone) || matches(n.label))) ||
+      originalNotes(row).some(n => matches(n.text));
+  };
+}
+
 export function filterRows(rows, {
   tab = 'active',
   search = '',
   stage = '',
+  kind = '',
   from = '',
   to = '',
   sort = 'oldest'
 }) {
   const time = v => Number.isFinite(Date.parse(v)) ? Date.parse(v) : null;
-  return rows.filter(r => (tab === 'all' || r.wf.state === tab) && (!stage || r.wf.stage === stage) && (!search || [r.order_id, r.order.customer, r.order.phone, r.error_description, r.wf.kind, ...[...array(r.notes),...array(r.relatedReports).flatMap(related=>array(related.notes))].map(n => [n.text,n.phone,n.label].filter(Boolean).join(' '))].join(' ').toLowerCase().includes(search.toLowerCase())) && (!from || time(r.created_at) !== null && time(r.created_at) >= time(from + 'T00:00:00')) && (!to || time(r.created_at) !== null && time(r.created_at) <= time(to + 'T23:59:59.999'))).sort((a, b) => {
-    const av = time(sort === 'updated' ? a.lastFollowUp||a.updated_at : a.created_at),
-      bv = time(sort === 'updated' ? b.lastFollowUp||b.updated_at : b.created_at);
+  const matches = reportSearch(search);
+  // Use the same calendar days as the Muscat timestamps shown in the UI.
+  const start = from && time(from + 'T00:00:00+04:00');
+  const end = to && time(to + 'T23:59:59.999+04:00');
+  return rows.filter(r => {
+    if (tab !== 'all' && r.wf.state !== tab) return false;
+    if (stage && r.wf.stage !== stage) return false;
+    if (kind && r.wf.kind !== kind) return false;
+    if (from || to) {
+      const created = time(r.created_at);
+      if (created === null || (from && created < start) || (to && created > end)) return false;
+    }
+    return matches(r.order, r);
+  }).sort((a, b) => {
+    const av = time(sort === 'updated' ? a.lastFollowUp || a.updated_at : a.created_at),
+      bv = time(sort === 'updated' ? b.lastFollowUp || b.updated_at : b.created_at);
     if (av === null) return bv === null ? String(a.id).localeCompare(String(b.id)) : 1;
     if (bv === null) return -1;
     return (sort === 'oldest' ? av - bv : bv - av) || String(a.id).localeCompare(String(b.id));
   });
 }
+
+// Counts reflect the current search and filters. Closed refunds belong with
+// closed cases, while pending refunds still need action. No status is rewritten.
+export function reportQueue(rows, filters, queue) {
+  const matches = filterRows(rows, { tab: 'all', ...filters });
+  const open = matches.filter(r => !isClosed(r.wf));
+  const closed = matches.filter(r => isClosed(r.wf));
+  const shown = queue === 'all' ? matches : queue === 'closed' ? closed : open;
+  return { shown, orderCount: new Set(shown.map(r => r.order_id)).size,
+    counts: { open: open.length, closed: closed.length, all: matches.length } };
+}
+
 export function photos(report) {
   return [...array(report.relatedReports).flatMap(photos),...(report.error_image_url ? [{
     url: report.error_image_url,
