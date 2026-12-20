@@ -12,6 +12,8 @@ import {Brand} from './atelier/Core.jsx'
 import {OrderDesk,Detail,CreateOrder,Receipt} from './atelier/Orders.jsx'
 import {Suppliers,Team,Spend,QuickPeriod,Profit,Module} from './atelier/Operations.jsx'
 import {StatusSheet,AssignmentSheet,VendorSheet} from './atelier/OrderActions.jsx'
+import {CancelSheet,CancelRecord,CancellationRegister} from './atelier/Cancellations'
+import {splitOrders,canDiscard,cancellationTotals} from './cancellations'
 import Overview from './atelier/Overview.jsx'
 
 import { supplierOrderCost, isSupplierDebt, supplierAccountTotals, supplierEntryLabel } from "./supplierAccounting";
@@ -79,7 +81,10 @@ export default function App(){
   const [toast,setToast]=useState(null);
 
   // ── Data
-  const [orders,setOrders]=useState([]);
+  const [allOrders,setOrders]=useState([]);
+  const {active:orders,cancelled,archivedIds}=useMemo(()=>splitOrders(allOrders),[allOrders]);
+  const [cancelId,setCancelId]=useState(null);
+  const [cancelRecord,setCancelRecord]=useState(null);
   const [suppliers,setSuppliers]=useState([]);
   const [users,setUsers]=useState([]);
   const [activityLog,setActivityLog]=useState([]);
@@ -178,7 +183,8 @@ export default function App(){
   const [renumbering,setRenumbering]=useState(false);
   const [urgentOnly,setUrgentOnly]=useState(false);
   // ── Jacket Errors
-  const [jacketErrors,setJacketErrors]=useState([]);
+  const [allJacketErrors,setJacketErrors]=useState([]);
+  const jacketErrors=useMemo(()=>allJacketErrors.filter(r=>!archivedIds.has(r.order_id)),[allJacketErrors,archivedIds]);
   const [jacketLoadError,setJacketLoadError]=useState("");
   const [selectedError,setSelectedError]=useState(null);
   const [dismissErrorTarget,setDismissErrorTarget]=useState(null);
@@ -752,7 +758,7 @@ export default function App(){
       customer_outstanding_omr:customerOutstandingOMR,available_balance_omr:bal,
       net_position_omr:netPositionOMR,net_position_aed:netPositionOMR*exchangeRate,
       delivery_summary:{...delivery,rate:deliveryRate},
-      profit_summary:{...profitSummary,net:netProfitOMR},
+      profit_summary:{...profitSummary,net:netProfitOMR,cancellations:cancellationTotals(cancelled)},
       supplier_breakdown:supplierBreakdown
     };
     try{const {data,error}=await supabase.from("financial_reports").insert({...report,supplier_breakdown:JSON.stringify(supplierBreakdown)}).select().single();if(error)throw error;report.id=data.id;}catch(error){showT((rtl?"تعذر حفظ التقرير: ":"Could not save report: ")+error.message,"error");return;}
@@ -919,7 +925,7 @@ export default function App(){
   };
 
   const deleteOrder=async(id)=>{
-    if(!can("deleteOrders"))return;
+    if(!can("deleteOrders")||!orders.some(o=>o.id===id&&canDiscard(o)))return;
     if(!await saveChanges(supabase.from("orders").delete().eq("id",id)))return;
     setOrders(prev=>prev.filter(o=>o.id!==id));
     logActivity(rtl?"حذف طلب":"Order deleted",id);
@@ -930,6 +936,9 @@ export default function App(){
 
   const deleteSelected=async()=>{
     if(!can("deleteOrders")||!selectedOrderIds.length)return;
+    if(orders.some(o=>selectedOrderIds.includes(o.id)&&!canDiscard(o))){
+      showT(rtl?"لا يمكن حذف طلب عليه دفعات. ألغِ كل طلب على حدة.":"Paid orders cannot be deleted. Cancel each one individually.","error");return;
+    }
     if(!window.confirm(rtl?"حذف الطلبات المحددة؟ لا يمكن التراجع.":"Permanently delete the selected orders?"))return;
     try{
       await writeSelectedOrders(selectedOrderIds,()=>supabase.from("orders").delete(),confirmed=>{
@@ -982,6 +991,10 @@ export default function App(){
         });
       }
 
+      if(moves.some(m=>archivedIds.has(m.toId)||archivedIds.has(m.fromId))){
+        showT(rtl?"الترقيم يتعارض مع رقم طلب ملغى ومحفوظ.":"This change conflicts with a reserved cancelled order number.","error");
+        setRenumbering(false);return;
+      }
       const movesWithTemp=moves.map((m,idx)=>({...m,tempId:"TMP-"+Date.now()+"-"+idx}));
 
       // Pass 1: move everything to unique temp ids (avoids unique constraint collisions)
@@ -1105,7 +1118,7 @@ export default function App(){
   // ── Supplier actions
   const saveSup=async()=>{
     if(!can("manageSuppliers"))return;
-    if(editSup&&supForm.name!==editSup.name&&(orders.some(o=>o.supplier===editSup.name)||supPayments.some(p=>p.supplier===editSup.name))){showT(rtl?"لا يمكن تغيير اسم مورد مرتبط بطلبات":"Cannot rename a supplier with assigned orders","error");return;}
+    if(editSup&&supForm.name!==editSup.name&&(allOrders.some(o=>o.supplier===editSup.name)||supPayments.some(p=>p.supplier===editSup.name))){showT(rtl?"لا يمكن تغيير اسم مورد مرتبط بطلبات":"Cannot rename a supplier with assigned orders","error");return;}
     if(!supForm.name.trim()){showT(rtl?"أدخل اسم المورد":"Enter supplier name","error");return;}
     if(suppliers.some(s=>s.id!==editSup?.id&&s.name===supForm.name.trim())){showT(rtl?"اسم المورد موجود مسبقًا":"Supplier name already exists","error");return;}
     const settings=supForm.accountingSettings||{};
@@ -1128,7 +1141,7 @@ export default function App(){
     if(!can("manageSuppliers"))return;
     const supplier=suppliers.find(s=>s.id===id);
     if(!supplier)return;
-    if(orders.some(o=>o.supplier===supplier.name)||supPayments.some(p=>p.supplier===supplier.name)||supplier.payments?.length){
+    if(allOrders.some(o=>o.supplier===supplier.name)||supPayments.some(p=>p.supplier===supplier.name)||supplier.payments?.length){
       showT(rtl?"لا يمكن حذف مورد مرتبط بطلبات أو دفعات":"Cannot delete a supplier with orders or payments","error");
       return;
     }
@@ -1269,7 +1282,13 @@ export default function App(){
     w.document.close();
   };
 
-  const viewOrderRow=useUIEvent(o=>{setSelectedOrderIds([]);setSelected(o);setPage("detail");});
+  const showCancellations=()=>{setSelectedOrderIds([]);setSelected(null);setPage("cancellations");};
+  const cancellationSaved=row=>{
+    setOrders(prev=>prev.map(o=>o.id===row.id?row:o));
+    setCancelId(null);showCancellations();setCancelRecord(row);
+    logActivity(rtl?"إلغاء طلب":"Order cancelled",row.id+" · "+fmtOMR(row.cancellation.refunded));
+  };
+  const viewOrderRow=useUIEvent(o=>{if(o.cancellation){setCancelRecord(o);return;}setSelectedOrderIds([]);setSelected(o);setPage("detail");});
   const payOrderRow=useUIEvent(openPaymentModal);
   const urgentOrderRow=useUIEvent(toggleUrgent);
   const deleteOrderRow=useUIEvent(o=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);});
@@ -1309,7 +1328,7 @@ export default function App(){
     [rtl?"الإدارة":"Administration",[["users",t.users],["settings",rtl?"الإعدادات":"Settings"]]]
   ];
   const signOut=()=>{
-    setCurrentUser(null);setSelected(null);setSelectedOrderIds([]);setSearch("");setToast(null);setLoginPass("");setLoginEmail("");setLoginErr("");
+    setCurrentUser(null);setCancelId(null);setCancelRecord(null);setSelected(null);setSelectedOrderIds([]);setSearch("");setToast(null);setLoginPass("");setLoginEmail("");setLoginErr("");
     try{localStorage.removeItem("thawb_user_id");}catch{/* Storage may be unavailable. */}
   };
 
@@ -1325,21 +1344,26 @@ export default function App(){
   const errorMsg=toast?.type==="error"?toast.msg:""
   return(
     <div className="atelier" data-page={page} data-dark={dark} data-fold={collapsed} dir={dir} onKeyDown={handleEnterSubmit}>
-      <Navigation {...{page,t,rtl,sections,go,can,orders,refunds,create,openOrders,collapsed}}
+      <Navigation {...{page,t,rtl,sections,go,can,orders,allOrders,refunds,create,openOrders,collapsed}}
         user={currentUser} logout={signOut} dark={dark} toggleDark={()=>setDark(!dark)}
         toggle={toggleLanguage} season={settings.cycleLabel} view={viewOrderRow} collapse={()=>collapse(!collapsed)}/>
       {toast&&<div role="status" className={"notice "+toast.type}>{toast.type!=="error"&&<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" pathLength="1"/><path d="m7.9 13.5 3.2 3.1 7-7.1" pathLength="1"/></svg>}{toast.msg}</div>}
+      {cancelId&&can("cancelOrders")&&<CancelSheet id={cancelId} client={supabase} user={currentUser} {...{rtl,t,settings}} close={()=>setCancelId(null)} saved={cancellationSaved}/>}
+      {cancelRecord&&(can("orders")||can("accounts"))&&<CancelRecord o={cancelRecord} {...{rtl,t}} close={()=>setCancelRecord(null)}/>}
       <main className="canvas" ref={mainRef}>
         <div className="content">
         {can("documents")&&<div hidden={page!=="documents"}><Module name="papers"><BusinessDocuments currentUser={currentUser} dark={dark}/></Module></div>}
         {page==="dashboard"&&can("dashboard")&&<Overview {...{t,rtl,orders,suppliers,go,can,create}} financial={can("financialSummary")} sales={totSales} paid={totPaid} open={can("orders")?openOrders:null} view={can("orders")?viewOrderRow:null}/>}
-        {page==="orders"&&can("orders")&&<OrderDesk {...{t,rtl,can,orders,suppliers,sort,apply}}
+        {page==="cancellations"&&can("orders")&&<CancellationRegister rows={cancelled} rtl={rtl} view={setCancelRecord} back={()=>setPage("orders")}/>}
+        {page==="orders"&&can("orders")&&<OrderDesk {...{t,rtl,can,orders,cancelled,suppliers,sort,apply}}
           filters={{statuses:fStatus,suppliers:fSup,urgentOnly,dueOnly}} query={search} search={q=>{setSearch(q);setOrdersPage(1);setSelectedOrderIds([])}}
           result={orderResults} filtered={filtOrd} changeSort={s=>{changeSort(s);setOrdersPage(1)}}
           selected={selectedOrderIds} select={setSelectedOrderIds} changePage={p=>{setOrdersPage(p);mainRef.current?.scrollTo(0,0)}}
-          actions={{view:viewOrderRow,pay:payOrderRow,urgent:urgentOrderRow,remove:deleteOrderRow,create,update:updSt,
+          actions={{view:viewOrderRow,pay:payOrderRow,urgent:urgentOrderRow,remove:deleteOrderRow,cancel:setCancelId,register:showCancellations,create,update:updSt,
             bulk:()=>setShowBulkActions(true),assign:()=>beginAssign(selectedOrderIds)}}
-          tools={<> {warehouseOrders.length>0&&<button className="label-print-action" onClick={()=>openLabelPrint(warehouseOrders)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/>{rtl?`طباعة ليبلات المخزن (${warehouseOrders.length})`:`Print Warehouse Labels (${warehouseOrders.length})`}</button>}
+          tools={<>
+              <button onClick={showCancellations}><UIIcon name="refunds"/>{rtl?"سجل الإلغاءات":"Cancellation register"} ({cancelled.length})</button>
+              {warehouseOrders.length>0&&<button className="label-print-action" onClick={()=>openLabelPrint(warehouseOrders)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/>{rtl?`طباعة ليبلات المخزن (${warehouseOrders.length})`:`Print Warehouse Labels (${warehouseOrders.length})`}</button>}
               {warehouseOrders.length>0&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(warehouseOrders)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/>{savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?`حفظ ملف PDF ‏4×6 (${warehouseOrders.length})`:`Save 4×6 PDF (${warehouseOrders.length})`)}</button>}
               {can("orders")&&<button onClick={()=>setShowImport(true)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:700,cursor:"pointer"}}><UIIcon name="upload"/>{rtl?"استيراد Excel":"Import Excel"}</button>}
                </>} batch={<> {orders.some(o=>selectedOrderIds.includes(o.id)&&o.status===10)&&<button className="label-print-action" onClick={()=>openLabelPrint(orders.filter(o=>selectedOrderIds.includes(o.id)&&o.status===10))} style={{background:"#111827",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/> {rtl?"طباعة ليبل المحدد":"Print Selected Labels"}</button>}
@@ -1358,7 +1382,8 @@ export default function App(){
               {o.status===10&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(o)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"8px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/> {savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?"حفظ ملف PDF ‏4×6":"Save 4×6 PDF")}</button>}
               {can("orders")&&<button onClick={()=>{setEditOrderTarget(o);setEditOrderForm({date:o.date,customer:o.customer||"",phone:o.phone,jackets:String(o.jackets),total:String(o.total),extras:String(o.extras||0),deliveryPaid:o.deliveryPaid!==false,deliveryArea:o.deliveryArea||"",orderType:o.orderType||""});setShowEditOrder(true);}} style={{background:C.slateLight,color:tp,border:"1px solid "+bc,borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="orders"/> {rtl?"تعديل":"Edit"}</button>}
               {can("renumberOrders")&&<button onClick={()=>{const info=extractOrderNum(o.id);setRenumberTarget(o);setRenumberValue(info?String(info.numVal):"");setShowRenumber(true);}} style={{background:"#FFF7ED",color:"#92400E",border:"1px solid #FDE68A",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="accounts"/> {rtl?"تعديل الرقم":"Renumber"}</button>}
-              {can("deleteOrders")&&<button onClick={()=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="trash"/> {t.deleteOrder}</button>}</>}>
+              {can("cancelOrders")&&<button onClick={()=>setCancelId(o.id)}><UIIcon name="refunds"/>{rtl?"إلغاء الطلب":"Cancel order"}</button>}
+              {can("deleteOrders")&&canDiscard(o)&&<button onClick={()=>{setDeleteOrderTarget(o);setShowDeleteOrder(true);}} style={{background:"#FEF2F2",color:"#E05E5C",border:"1px solid #FCA5A5",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer",fontSize:13}}><UIIcon name="trash"/> {t.deleteOrder}</button>}</>}>
 
             <div className="grid-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:20}}>
@@ -1474,7 +1499,7 @@ export default function App(){
         <Module name={page+"-page"}>
 
         {/* REFUNDS */}
-        {page==="refunds"&&can("refunds")&&<RefundsPage orders={orders} refunds={refunds} setRefunds={setRefunds} currentUser={currentUser} rtl={rtl} onNewRequest={openRefundRequest}/>}
+        {page==="refunds"&&can("refunds")&&<RefundsPage orders={orders} allOrders={allOrders} refunds={refunds} setRefunds={setRefunds} currentUser={currentUser} rtl={rtl} onNewRequest={openRefundRequest}/>}
 
         {/* REPORTS */}
         {page==="reports"&&can("reports")&&<div>
@@ -1685,11 +1710,12 @@ export default function App(){
 
             {/* Tabs */}
             <div className="finance-tabs" style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap",borderBottom:"1px solid "+bc,paddingBottom:0}}>
-              {[["overview",rtl?"نظرة عامة":"Overview","📊"],["suppliers",rtl?"الموردون":"Suppliers","🏭"],["delivery",rtl?"التوصيل":"Delivery",""],["payments",rtl?"المدفوعات":"Payments","💵"],["debts",rtl?"الديون السابقة":"Previous debts","📒"],["reports",rtl?"التقارير":"Reports","📄"]].map(([tab,label])=>(
+              {[["overview",rtl?"نظرة عامة":"Overview","📊"],["suppliers",rtl?"الموردون":"Suppliers","🏭"],["delivery",rtl?"التوصيل":"Delivery",""],["cancellations",rtl?"الإلغاءات":"Cancellations",""],["payments",rtl?"المدفوعات":"Payments","💵"],["debts",rtl?"الديون السابقة":"Previous debts","📒"],["reports",rtl?"التقارير":"Reports","📄"]].map(([tab,label])=>(
                 <button aria-pressed={accTab===tab} key={tab} onClick={()=>{setAccTab(tab);setSupPayMethodFilter("");setSelectedAccSup(null);setViewingReport(null);}} style={{background:accTab===tab?"#202F4D":"transparent",color:accTab===tab?"#fff":tm,border:"none",borderRadius:"8px 8px 0 0",padding:"10px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>{label}</button>
               ))}
             </div>
 
+            {accTab==="cancellations"&&<CancellationRegister rows={cancelled} rtl={rtl} view={setCancelRecord}/>}
             {/* ===== OVERVIEW TAB ===== */}
             {accTab==="overview"&&<div>
 
@@ -1893,6 +1919,7 @@ export default function App(){
               const previousDebtAED=Math.round((Number(r.remaining_suppliers_aed||0)+Number(r.paid_suppliers_aed||0)-Number(r.expected_cost_aed||0))*100)/100;
               const snapshotDelivery=r.delivery_summary;
               const snapshotProfit=r.profit_summary;
+              const excluded=snapshotProfit?.cancellations;
               return <div id="financial-report" dir={rtl?"rtl":"ltr"}>
                 <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16,flexWrap:"wrap"}}>
                   <button onClick={()=>setViewingReport(null)} style={{background:"transparent",border:"1px solid "+bc,borderRadius:8,padding:"7px 14px",cursor:"pointer",color:tp,fontSize:13}}>← {rtl?"رجوع":"Back"}</button>
@@ -1908,7 +1935,7 @@ export default function App(){
                     <tbody>
                       {[
                         [rtl?"الرصيد المتاح":"Available Balance",r.available_balance_omr,r.available_balance_omr*rate],
-                        [rtl?"مستحقات العملaء":"Customer Outstanding",r.customer_outstanding_omr,r.customer_outstanding_omr*rate],
+                        [rtl?"مستحقات العملاء":"Customer Outstanding",r.customer_outstanding_omr,r.customer_outstanding_omr*rate],
                         [rtl?"التكلفة المتوقعة للموردين":"Expected Supplier Cost",r.expected_cost_aed/rate,r.expected_cost_aed],
                         [rtl?"صافي الديون السابقة للموردين":"Previous supplier debts (net)",previousDebtAED/rate,previousDebtAED],
                         [rtl?"المدفوع للموردين":"Paid to Suppliers",r.paid_suppliers_aed/rate,r.paid_suppliers_aed],
@@ -1917,6 +1944,10 @@ export default function App(){
                           [rtl?"إجمالي تكلفة التوصيل":"Total delivery cost",snapshotDelivery.total,snapshotDelivery.total*rate],
                           [rtl?"المدفوع للتوصيل (حسب الحالة)":"Delivery paid (by status)",snapshotDelivery.paid,snapshotDelivery.paid*rate],
                           [rtl?"المتبقي دفعه للتوصيل":"Remaining delivery cost",snapshotDelivery.remaining,snapshotDelivery.remaining*rate],
+                        ]:[]),
+                        ...(excluded?.count?[
+                          [rtl?`قيمة الطلبات الملغاة (${excluded.count}) · خارج المبيعات`:`Cancelled orders (${excluded.count}) · excluded from sales`,excluded.total,excluded.total*rate],
+                          [rtl?"المبالغ المردودة عند الإلغاء · للعلم فقط":"Cancellation refunds · informational only",excluded.refunded,excluded.refunded*rate],
                         ]:[]),
                         ...(snapshotProfit?[[rtl?"صافي الربح المتوقع":"Expected net profit",snapshotProfit.net,snapshotProfit.net*rate]]:[]),
                       ].map(([k,omr,aed])=>(
@@ -2123,7 +2154,7 @@ export default function App(){
             <div style={{display:"flex",flexDirection:"column",gap:16}}>
               <div className="ui-panel" style={{background:bgC,border:"1px solid "+bc,borderRadius:12,padding:24}}>
                 <h3 style={{margin:"0 0 16px",fontSize:15,fontWeight:800}}>🔐 {rtl?"رمز الأمان":"Security PIN"}</h3>
-                <p style={{fontSize:13,color:tm,margin:"0 0 14px"}}>{rtl?"رمز إضافي لتأكيد عمليات الحذف والمدفوعات الكبيرة":"Extra PIN to confirm delete and payment actions"}</p>
+                <p style={{fontSize:13,color:tm,margin:"0 0 14px"}}>{rtl?"رمز إضافي لتأكيد الإلغاء وردّ المبالغ":"Extra PIN to confirm cancellations and refunds"}</p>
                 <div style={{display:"flex",flexDirection:"column",gap:12}}>
                   <div>
                     <label style={{display:"block",fontSize:12,fontWeight:600,color:tm,marginBottom:5}}>{rtl?"رمز PIN (4-6 أرقام)":"Security PIN (4-6 digits)"}</label>
@@ -2132,11 +2163,11 @@ export default function App(){
                   </div>
                   <label style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",padding:"10px 12px",background:C.slateLight,borderRadius:8}}>
                     <input type="checkbox" checked={settingsForm.requirePinForDelete} onChange={e=>setSettingsForm(p=>({...p,requirePinForDelete:e.target.checked}))} style={{width:16,height:16}}/>
-                    <div><div style={{fontSize:13,fontWeight:600}}>{rtl?"تأكيد الحذف بالـ PIN":"Require PIN to delete orders"}</div><div style={{fontSize:11,color:tm}}>{rtl?"يطلب الرمز عند حذف أي طلب":"Asks for PIN before deleting"}</div></div>
+                    <div><div style={{fontSize:13,fontWeight:600}}>{rtl?"تأكيد الحذف والإلغاء بالـ PIN":"Require PIN to delete or cancel orders"}</div><div style={{fontSize:11,color:tm}}>{rtl?"يشمل إلغاء الطلب حتى لو لم تُسجل دفعات":"Includes cancellation of unpaid orders"}</div></div>
                   </label>
                   <label style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",padding:"10px 12px",background:C.slateLight,borderRadius:8}}>
                     <input type="checkbox" checked={settingsForm.requirePinForPayment} onChange={e=>setSettingsForm(p=>({...p,requirePinForPayment:e.target.checked}))} style={{width:16,height:16}}/>
-                    <div><div style={{fontSize:13,fontWeight:600}}>{rtl?"تأكيد المدفوعات بالـ PIN":"Require PIN for payments"}</div><div style={{fontSize:11,color:tm}}>{rtl?"يطلب الرمز عند تسجيل أي دفعة":"Asks for PIN before recording"}</div></div>
+                    <div><div style={{fontSize:13,fontWeight:600}}>{rtl?"تأكيد المدفوعات بالـ PIN":"Require PIN for payments"}</div><div style={{fontSize:11,color:tm}}>{rtl?"يشمل تأكيد ردّ المبلغ عند الإلغاء":"Includes refund confirmation on cancellation"}</div></div>
                   </label>
                   <button onClick={async()=>{if(!await saveSettingsToDb(settingsForm))return;setSettings(settingsForm);showT(rtl?"تم حفظ إعدادات الأمان!":"Security settings saved!");}} style={{background:"#202F4D",color:"#fff",border:"none",borderRadius:8,padding:"10px",fontWeight:700,cursor:"pointer"}}>
                     💾 {rtl?"حفظ":"Save"}

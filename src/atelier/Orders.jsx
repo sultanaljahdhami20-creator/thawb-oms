@@ -1,3 +1,5 @@
+import {Archive,Undo2} from 'lucide-react'
+import {canDiscard} from '../cancellations'
 import {StatusSheet,Selection,BatchBar} from "./OrderActions"
 import {typeName,types,shortDate,balance,phases} from './format'
 import {useState} from 'react'
@@ -67,12 +69,13 @@ function OrderLine({o,t,rtl,can,actions,selected,select,selecting,changeStatus})
         <button className="btn solid" onClick={()=>actions.view(o)}>{t.view}<Forward rtl={rtl}/></button>
         {can('payments')&&<button className="btn" onClick={()=>actions.pay(o)}><Wallet/>{t.pay}</button>}
         {can('orders')&&<button className="btn" onClick={()=>actions.urgent(o)}><Zap/>{urgentText}</button>}
-        {can('deleteOrders')&&<IconButton label={t.deleteOrder} className="danger" onClick={()=>actions.remove(o)}><Trash2/></IconButton>}
+        {can('cancelOrders')&&<button className="btn cancel-action" onClick={()=>actions.cancel(o.id)}><Undo2/>{rtl?'إلغاء الطلب':'Cancel order'}</button>}
+        {can('deleteOrders')&&canDiscard(o)&&<IconButton label={t.deleteOrder} className="danger" onClick={()=>actions.remove(o)}><Trash2/></IconButton>}
       </div>
     </div>}
   </article>
 }
-export function OrderDesk({t,rtl,can,actions,suppliers,orders,filters,apply,query,search,result,filtered,sort,changeSort,selected,select,changePage,tools,batch}){
+export function OrderDesk({t,rtl,can,actions,suppliers,orders,cancelled,filters,apply,query,search,result,filtered,sort,changeSort,selected,select,changePage,tools,batch}){
   const [show,setShow]=useState('')
   const {statuses,suppliers:by,urgentOnly,dueOnly}=filters
   const reset=()=>{apply(clearFilters);search('')}
@@ -102,7 +105,9 @@ export function OrderDesk({t,rtl,can,actions,suppliers,orders,filters,apply,quer
         return <button key={name} aria-pressed={active} onClick={()=>apply({...filters,statuses:ids,urgentOnly:!!urgent})}>
           {urgent&&<Zap/>}{name}<small>{scope.filter(o=>urgent?o.isUrgent:ids.length?ids.includes(o.status):true).length}</small>
         </button>
-      })}</nav>
+      })}
+        <button onClick={actions.register}><Archive/>{rtl?'الملغاة':'Cancelled'}<small>{cancelled.length}</small></button>
+      </nav>
       <div className="filterbar">
         <label className="lookup"><Search/><input type="search" aria-label={t.searchPlaceholder} placeholder={rtl?'اسم العميل أو رقم الطلب أو الهاتف':'Customer, order ID or phone'} value={query} onChange={e=>search(e.target.value)}/></label>
         <button className={'btn'+(count?' accented':'')} onClick={()=>setShow('filters')}><Filter/>{rtl?'تصفية':'Filters'}{count>0&&<b>{count}</b>}</button>

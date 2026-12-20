@@ -6,6 +6,7 @@ import './atelier/atelier.css'
 import './atelier/modules.css'
 import './atelier/compact.css'
 import './atelier/workflow.css'
+import './atelier/cancellations.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

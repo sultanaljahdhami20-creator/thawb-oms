@@ -8,6 +8,7 @@ export const PERMISSIONS = [
   {key:'errors',group:'advanced',ar:'إدارة حالات الأخطاء',en:'Manage error cases',legacy:'orders'},
   {key:'refunds',group:'advanced',ar:'طلبات التعويض والتعليقات',en:'Refund requests and comments',legacy:'orders'},
   {key:'refundReview',group:'advanced',ar:'مراجعة واعتماد التعويضات وتأكيد دفعها',en:'Review, approve and mark refunds paid',requires:'refunds'},
+  {key:'cancelOrders',group:'advanced',ar:'إلغاء الطلبات وتأكيد ردّ المبلغ',en:'Cancel orders and confirm refunds',requires:'orders'},
   {key:'deleteOrders',group:'advanced',ar:'حذف الطلبات',en:'Delete orders',requires:'orders'},
   {key:'renumberOrders',group:'advanced',ar:'تعديل أرقام الطلبات',en:'Renumber orders',requires:'orders'},
   {key:'editPayments',group:'advanced',ar:'تعديل وحذف مدفوعات العملاء',en:'Edit and delete customer payments',requires:'payments'},

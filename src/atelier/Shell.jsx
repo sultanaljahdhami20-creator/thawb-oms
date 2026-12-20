@@ -30,10 +30,11 @@ function Palette({rtl,links,orders,t,openOrders,view,go,close,create}){
   const [query,search]=useState(''),[pos,select]=useState(0)
   const q=query.trim().toLowerCase()
   const list=orders&&q?filterOrders(orders,{search:q}):[]
+  const liveCount=list.filter(o=>!o.cancellation).length
   const actions=links.filter(([id,label])=>id.includes(q)||label.toLowerCase().includes(q)).map(([id,label])=>({id,label,Icon:icons[id],run:()=>go(id)}))
   if(create&&(!q||t.newOrder.toLowerCase().includes(q)))actions.unshift({id:'create',label:t.newOrder.replace('+',''),Icon:Plus,run:create})
   const options=[...list.slice(0,6).map(o=>({id:o.id,label:o.customer||o.phone,order:o,run:()=>view(o)})),
-    ...(list.length?[{id:'all',label:(rtl?'جميع النتائج':'All results')+' ('+list.length+')',Icon:Search,run:()=>openOrders({query:q})}]:[]),...actions]
+    ...(liveCount?[{id:'all',label:(rtl?'الطلبات النشطة المطابقة':'Active matches')+' ('+liveCount+')',Icon:Search,run:()=>openOrders({query:q})}]:[]),...actions]
   const ref=useRef(null)
   useEffect(()=>{ref.current?.querySelector('[data-current="true"]')?.scrollIntoView({block:'nearest'})},[pos])
   function choose(item){if(item){close();item.run()}}
@@ -47,16 +48,16 @@ function Palette({rtl,links,orders,t,openOrders,view,go,close,create}){
     <div className="matches" ref={ref}>{options.map(({id,label,Icon,order},i)=>
       <button key={id} data-current={pos===i} onClick={()=>choose(options[i])}>{order?<Garment type={order.orderType}/>:<Icon/>}
         <span>{label}{order&&<small dir="ltr">{id} · {order.phone}</small>}</span>
-        {order?<Status id={order.status} t={t}/>:<CornerDownLeft/>}
+        {order?.cancellation?<span className="tag" style={{background:'var(--tint)',color:'var(--accent)'}}>{rtl?'ملغى':'Cancelled'}</span>:order?<Status id={order.status} t={t}/>:<CornerDownLeft/>}
       </button>)}
       {!options.length&&<p>{rtl?'لا توجد نتائج مطابقة':'No matches'}</p>}
     </div>
   </Sheet>
 }
 
-export function Navigation({page,t,rtl,sections,go,can,user,logout,dark,toggleDark,toggle,orders,openOrders,view,create,season,collapsed,collapse,refunds}){
+export function Navigation({page,t,rtl,sections,go,can,user,logout,dark,toggleDark,toggle,orders,allOrders,openOrders,view,create,season,collapsed,collapse,refunds}){
   const [overlay,setOverlay]=useState(null)
-  const active=page==='detail'?'orders':page
+  const active=['detail','cancellations'].includes(page)?'orders':page
   const links=sections.flatMap(([,items])=>items.filter(([id])=>can(id)))
   const lookup=Object.fromEntries(links), Arrow=rtl?ArrowUpLeft:ArrowUpRight
   const close=()=>setOverlay(null)
@@ -119,7 +120,7 @@ export function Navigation({page,t,rtl,sections,go,can,user,logout,dark,toggleDa
     {overlay==='menu'&&<Sheet kind="nav-sheet" title={rtl?'القائمة':'Navigation'} rtl={rtl} close={close}>
       <div className="pocket">{menu}</div>
     </Sheet>}
-    {overlay==='find'&&<Palette {...{links,t,rtl,view,openOrders,go,create,close}} orders={can('orders')?orders:null}/>}
+    {overlay==='find'&&<Palette {...{links,t,rtl,view,openOrders,go,create,close}} orders={can('orders')?allOrders:null}/>}
     {overlay==='alerts'&&<Sheet kind="alerts" title={rtl?'تحتاج متابعة':'Needs attention'} close={close} rtl={rtl}>
       <div className="matches">
         {pending.length>0&&<button onClick={()=>navigate('refunds')}><Undo2/><span>{rtl?'تعويضات بانتظار المراجعة':'Refunds awaiting review'}</span><b>{pending.length}</b><Arrow/></button>}
