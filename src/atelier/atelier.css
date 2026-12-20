@@ -252,6 +252,8 @@ button:hover>.garment svg,.client:hover .garment svg{transform:rotate(-6deg) sca
 .ord-row{display:grid;width:100%;grid-template-columns:23px minmax(165px,1.5fr) 1fr .82fr 1.1fr 1.16fr 1fr 79px;gap:10px;padding:12px 22px;align-items:center;font-size:13px}
 .ord-row.labels{padding-block:6px}
 .ord-row small{margin-top:3px}
+/* Keep every order searchable while skipping layout for offscreen rows. */
+.row-unit{content-visibility:auto;contain-intrinsic-block-size:auto 70px}
 .row-unit+.row-unit{border-top:1px solid var(--line)}
 .row-unit:hover,.row-unit.expanded{background:color-mix(in srgb,var(--soft) 60%,var(--paper))}
 .row-unit.chosen{background:color-mix(in srgb,var(--graph) 7%,var(--paper))}
@@ -265,8 +267,6 @@ button:hover>.garment svg,.client:hover .garment svg{transform:rotate(-6deg) sca
 .extra-info dt{color:var(--muted);font-size:11px;margin-bottom:4px}
 .extra-info dd{font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .extra-info .ib{margin-inline-start:auto}
-.pagination{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--line);font-size:13px;color:var(--mid)}
-.pagination span{margin-inline-end:auto}
 .nothing{padding:50px 10px;text-align:center}
 .nothing h3{margin:13px}
 .tool-list button{background:var(--paper)!important;border:1px solid var(--line)!important;display:flex;align-items:center;justify-content:center;color:var(--ink)!important;gap:8px;border-radius:10px!important;min-height:38px;font:550 13px var(--sans)!important}

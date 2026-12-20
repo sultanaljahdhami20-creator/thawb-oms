@@ -75,12 +75,11 @@ function OrderLine({o,t,rtl,can,actions,selected,select,selecting,changeStatus})
     </div>}
   </article>
 }
-export function OrderDesk({t,rtl,can,actions,suppliers,orders,cancelled,filters,apply,query,search,result,filtered,sort,changeSort,selected,select,changePage,tools,batch}){
+export function OrderDesk({t,rtl,can,actions,suppliers,orders,cancelled,filters,apply,query,search,filtered,sort,changeSort,selected,select,tools,batch}){
   const [show,setShow]=useState('')
   const {statuses,suppliers:by,urgentOnly,dueOnly}=filters
   const reset=()=>{apply(clearFilters);search('')}
   const count=statuses.length+by.length+Number(urgentOnly)+Number(dueOnly)
-  const list=result.rows
   const scope=filterOrders(orders,{search:query,suppliers:by,type:dueOnly?'outstanding':'all'})
   const tabs=[
     [rtl?'الكل':'All',[]],...phases.map(([ar,en,ids])=>[rtl?ar:en,ids]),
@@ -130,15 +129,9 @@ export function OrderDesk({t,rtl,can,actions,suppliers,orders,cancelled,filters,
       <div className="ord-row labels">{selectAll}<span>{t.customer}</span><span className="ord-date">{t.date}</span>
         <span className="ord-qty">{t.jackets}</span><span className="ord-vendor">{t.supplier}</span><span>{t.status}</span><span>{t.total}</span><span>{t.actions}</span></div>
       <div className="select-mobile">{selectAll}{rtl?'تحديد الكل':'Select all'}<small>{filtered.length} {t.ordersFound}</small></div>
-      {list.map(o=><OrderLine key={o.id} {...{o,t,rtl,can,actions}} selected={selectedIds.has(o.id)} select={()=>select(prev=>toggle(prev,o.id))}
+      {filtered.map(o=><OrderLine key={o.id} {...{o,t,rtl,can,actions}} selected={selectedIds.has(o.id)} select={()=>select(prev=>toggle(prev,o.id))}
         selecting={!!picked.length} changeStatus={!picked.length&&can('orders')?()=>setShow(o):undefined}/>)}
-      {!list.length&&<div className="nothing"><Package/><h3>{rtl?'ما حصلنا طلبات مطابقة':'No matching orders'}</h3><button className="btn" onClick={reset}>{t.clearFilters}</button></div>}
-      <footer className="pagination">
-        <span>{filtered.length} {t.ordersFound}</span>
-        <IconButton label={rtl?'السابق':'Previous'} disabled={result.page<=1} onClick={()=>changePage(result.page-1)}><Forward rtl={!rtl}/></IconButton>
-        <bdi dir="ltr">{result.page} / {result.pages}</bdi>
-        <IconButton label={rtl?'التالي':'Next'} disabled={result.page>=result.pages} onClick={()=>changePage(result.page+1)}><Forward rtl={rtl}/></IconButton>
-      </footer>
+      {!filtered.length&&<div className="nothing"><Package/><h3>{rtl?'ما حصلنا طلبات مطابقة':'No matching orders'}</h3><button className="btn" onClick={reset}>{t.clearFilters}</button></div>}
     </div>
     {picked.length>0&&<BatchBar {...{rtl,t,can,actions}} clear={()=>select([])} selected={picked} more={batch}/>}
     {show?.id&&<StatusSheet {...{t,rtl}} orders={[show]} close={()=>setShow('')}

@@ -200,6 +200,7 @@
   .sort select{text-align:center;padding-inline-end:25px}
   .lookup input::placeholder{font-size:13px}
   .chips{padding-inline:13px}
+  .row-unit{contain-intrinsic-block-size:auto 110px}
   .ord-row.labels{display:none}
   .select-mobile{display:flex;align-items:center;font-size:12px;gap:7px;background:var(--soft);padding:3px 14px}
   .select-mobile small{margin-inline-start:auto}
@@ -217,7 +218,6 @@
   .extra-info dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
   .extra-info .buttons{display:grid;grid-template-columns:1fr 1fr}
   .extra-info .ib{width:100%}
-  .pagination{padding-inline:12px}
   .summary-client{padding:16px;flex-wrap:wrap;gap:10px}
   .summary-client>div{flex:1}
   .summary-client .change-state{margin:0;width:100%;justify-content:space-between}

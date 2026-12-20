@@ -354,7 +354,6 @@ export default function App(){
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState("");
   const [loadAttempt,setLoadAttempt]=useState(0);
-  const [ordersPage,setOrdersPage]=useState(1);
   const [reportsPage,setReportsPage]=useState(1);
 
   const parseStoredArray=(value)=>{
@@ -791,12 +790,11 @@ export default function App(){
 
       const [sort,changeSort]=useState('date-desc')
       const [collapsed,collapse]=useState(false)
-      const orderResults=useMemo(()=>{
+      const sortedOrders=useMemo(()=>{
         const [field,order]=sort.split('-')
-        const sorted=filtOrd.slice().sort((a,b)=>(order==='asc'?1:-1)*
+        return filtOrd.slice().sort((a,b)=>(order==='asc'?1:-1)*
           (typeof a[field]==='number'?a[field]-b[field]:String(a[field]||'').localeCompare(String(b[field]||''))))
-        return resultPage(sorted,ordersPage,12)
-      },[filtOrd,ordersPage,sort])
+      },[filtOrd,sort])
 
   const reportResults=resultPage(rFilt,reportsPage);
 
@@ -1307,7 +1305,7 @@ export default function App(){
     if(!can("orders"))return;
     setFStatus(active?statusOptions.map(o=>o.value).filter(id=>id!==12):stages|| (status?[status]:[]));
     setFSup(supplier?[supplier]:[]);
-    setSearch(query);setUrgentOnly(false);setDueOnly(outstanding);setOrdersPage(1);setSelectedOrderIds([]);setPage("orders");
+    setSearch(query);setUrgentOnly(false);setDueOnly(outstanding);setSelectedOrderIds([]);setPage("orders");
   };
 
   if(loading || loadError)return <div className="portal-load" role={loadError?"alert":"status"}>
@@ -1337,7 +1335,7 @@ export default function App(){
   const go=id=>{if(can(id)){setSelectedOrderIds([]);setPage(id)}}
   const apply=({statuses,suppliers,urgentOnly,dueOnly})=>{
     setDueOnly(dueOnly);
-    setFStatus(statuses);setFSup(suppliers);setUrgentOnly(urgentOnly);setOrdersPage(1);setSelectedOrderIds([])
+    setFStatus(statuses);setFSup(suppliers);setUrgentOnly(urgentOnly);setSelectedOrderIds([])
   }
   const beginAssign=(ids=[])=>{setAssignSelected(ids);setAssignSup("");setShowAssign(true)}
   const changeVendor=o=>{setChangeSupOrder(o);setShowChangeSup(true)}
@@ -1356,9 +1354,9 @@ export default function App(){
         {page==="dashboard"&&can("dashboard")&&<Overview {...{t,rtl,orders,suppliers,go,can,create}} financial={can("financialSummary")} sales={totSales} paid={totPaid} open={can("orders")?openOrders:null} view={can("orders")?viewOrderRow:null}/>}
         {page==="cancellations"&&can("orders")&&<CancellationRegister rows={cancelled} rtl={rtl} view={setCancelRecord} back={()=>setPage("orders")}/>}
         {page==="orders"&&can("orders")&&<OrderDesk {...{t,rtl,can,orders,cancelled,suppliers,sort,apply}}
-          filters={{statuses:fStatus,suppliers:fSup,urgentOnly,dueOnly}} query={search} search={q=>{setSearch(q);setOrdersPage(1);setSelectedOrderIds([])}}
-          result={orderResults} filtered={filtOrd} changeSort={s=>{changeSort(s);setOrdersPage(1)}}
-          selected={selectedOrderIds} select={setSelectedOrderIds} changePage={p=>{setOrdersPage(p);mainRef.current?.scrollTo(0,0)}}
+          filters={{statuses:fStatus,suppliers:fSup,urgentOnly,dueOnly}} query={search} search={q=>{setSearch(q);setSelectedOrderIds([])}}
+          filtered={sortedOrders} changeSort={changeSort}
+          selected={selectedOrderIds} select={setSelectedOrderIds}
           actions={{view:viewOrderRow,pay:payOrderRow,urgent:urgentOrderRow,remove:deleteOrderRow,cancel:setCancelId,register:showCancellations,create,update:updSt,
             bulk:()=>setShowBulkActions(true),assign:()=>beginAssign(selectedOrderIds)}}
           tools={<>
