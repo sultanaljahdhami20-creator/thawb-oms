@@ -10,7 +10,7 @@ const empty = {
   customer: "", orderType: "", jackets: "",
 };
 
-export default function ShippingLabel({rtl, t, title, saving, onSave}) {
+export default function ShippingLabel({rtl, t, title, saving, onSave, onPrint}) {
   const [draft, setDraft] = useState(empty);
   const [error, setError] = useState(null);
   const [logo, setLogo] = useState(null);
@@ -42,7 +42,7 @@ export default function ShippingLabel({rtl, t, title, saving, onSave}) {
       event.currentTarget.querySelector(`[name="${key}"]`).focus();
       return;
     }
-    if (event.nativeEvent.submitter?.value === "print") window.print();
+    if (event.nativeEvent.submitter?.value === "print") onPrint(label);
     else onSave(label);
   }
 

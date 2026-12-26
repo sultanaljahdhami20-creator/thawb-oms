@@ -29,7 +29,8 @@ test("both phones, a reference, an area and a payment choice are required", () =
 function artwork(label) {
   const texts = [], bars = [];
   const context = {
-    fillRect(...args){bars.push(args);}, strokeRect(){}, beginPath(){}, moveTo(){}, lineTo(){}, stroke(){},
+    fillRect(...args){bars.push(args);}, strokeRect(){assert.fail("The label must not have an outer frame");},
+    beginPath(){}, moveTo(){}, lineTo(){}, stroke(){},
     drawImage(){}, save(){}, restore(){}, fillText(...args){texts.push(args);},
   };
   const canvas = {getContext: () => context};

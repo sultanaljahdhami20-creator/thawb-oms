@@ -15,7 +15,9 @@ function startLabel(canvas, logo) {
   canvas.width = 768;
   canvas.height = 1152;
   const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#fff";ctx.fillRect(0,0,768,1152);ctx.strokeStyle="#111";ctx.lineWidth=4;ctx.strokeRect(2,2,764,1148);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#111";
   const line=(x1,y1,x2,y2,width=3)=>{ctx.beginPath();ctx.lineWidth=width;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   ctx.drawImage(logo,319,14,130,130);line(0,154,768,154,5);
   return {ctx, line};
