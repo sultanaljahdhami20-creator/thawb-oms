@@ -1,9 +1,9 @@
 import InstallApp from '../InstallApp'
 import {useState,useEffect,useRef} from 'react'
-import {ChartNoAxesCombined,LayoutDashboard,Package,Undo2,Factory,Files,Users,Wallet,ReceiptText,Settings,Search,LogOut,Moon,Sun,PanelRight,PanelLeft,ChevronLeft,ChevronRight,Plus,ArrowUpLeft,ArrowUpRight,Shirt,Globe2,Check,Eye,EyeOff,LockKeyhole,Mail,CornerDownLeft,Bell,Ellipsis} from 'lucide-react'
+import {ChartNoAxesCombined,LayoutDashboard,Package,Tag,Undo2,Factory,Files,Users,Wallet,ReceiptText,Settings,Search,LogOut,Moon,Sun,PanelRight,PanelLeft,ChevronLeft,ChevronRight,Plus,ArrowUpLeft,ArrowUpRight,Shirt,Globe2,Check,Eye,EyeOff,LockKeyhole,Mail,CornerDownLeft,Bell,Ellipsis} from 'lucide-react'
 import {Brand,Sheet,IconButton,Status,Garment} from './Core'
 import {filterOrders} from '../orderFilters'
-const icons={dashboard:LayoutDashboard,orders:Package,errors:Shirt,refunds:Undo2,suppliers:Factory,reports:ChartNoAxesCombined,documents:Files,users:Users,accounts:Wallet,expenses:ReceiptText,settings:Settings}
+const icons={dashboard:LayoutDashboard,orders:Package,shippingLabel:Tag,errors:Shirt,refunds:Undo2,suppliers:Factory,reports:ChartNoAxesCombined,documents:Files,users:Users,accounts:Wallet,expenses:ReceiptText,settings:Settings}
 
 export function SignIn({rtl,toggle,email,setEmail,password,setPassword,error,login}){
   const [shown,show]=useState(false)

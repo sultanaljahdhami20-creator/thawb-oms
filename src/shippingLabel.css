@@ -1,0 +1,84 @@
+.shipping-label {
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  max-width:1040px;
+  margin:auto;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  overflow:hidden;
+}
+.shipping-label form,.shipping-label figure {
+  display:grid;
+  gap:18px;
+  margin:0;
+  padding:clamp(22px,3vw,40px);
+  min-width:0;
+}
+.shipping-label h1 {margin:0}
+.shipping-label p {margin:5px 0 0;font-size:13px}
+.shipping-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+.shipping-fields label:has([name=deliveryArea]) {grid-column:1/-1}
+.shipping-fields small {color:var(--muted);font-size:12px;font-weight:400}
+.shipping-label button svg {width:18px;height:18px}
+.shipping-label label,.shipping-label legend {font-weight:600;font-size:14px}
+.shipping-fields label {display:grid;align-content:end;gap:6px;min-width:0}
+.shipping-fields label input,.shipping-label fieldset label,.shipping-label button {
+  border:1px solid var(--line);border-radius:10px;background:var(--paper);
+  color:var(--ink);padding:10px 13px;min-height:46px;min-width:0
+}
+.shipping-fields label input {width:100%}
+.shipping-fields label input[aria-invalid=true] {border-color:var(--coral)}
+.shipping-label [role=alert] {color:#b74240;font-size:13px}
+[data-dark=true] .shipping-label [role=alert] {color:#ff928e}
+.shipping-label fieldset {border:0;padding:0;margin:0;min-width:0}
+.shipping-label legend {padding:0;margin-bottom:6px}
+.shipping-label fieldset div,.shipping-label footer {display:flex;gap:10px}
+.shipping-label fieldset label,.shipping-label button {
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;flex:1
+}
+.shipping-label input[type=radio] {accent-color:var(--navy);margin:0;width:16px;height:16px}
+.shipping-label fieldset label:has(:checked) {background:var(--soft);border-color:var(--ink)}
+.shipping-label footer {border-top:1px dashed var(--line);padding-top:20px;margin-top:5px}
+.shipping-label button {font-weight:700;font-size:14px}
+.shipping-label button[type=reset] {flex:none;color:var(--muted);border-color:transparent}
+.shipping-label button:hover,.shipping-label fieldset label:hover {background:var(--soft)}
+.shipping-label button[value=pdf] {background:var(--navy);border-color:var(--navy);color:white;flex:1.4}
+.shipping-label button[value=pdf]:hover,.atelier[data-dark=true] .shipping-label button[value=pdf] {background:#32486d}
+.shipping-label button:disabled {opacity:.6}
+.shipping-label figure {
+  background:var(--soft);align-content:center;justify-items:center;
+  border-inline-start:1px solid var(--line)
+}
+.shipping-label figcaption {
+  width:min(100%,330px);display:flex;justify-content:space-between;align-items:center;
+  font-weight:700
+}
+.shipping-label figcaption span {font-size:13px;font-weight:500;color:var(--muted)}
+.shipping-label canvas {display:block;width:min(100%,330px);height:auto;background:white;box-shadow:0 6px 20px #18264117}
+@media screen and (max-width:720px), screen and (min-width:901px) and (max-width:980px) {
+  .shipping-label {grid-template-columns:100%}
+  .shipping-label form,.shipping-label figure {padding:20px;gap:14px}
+  .shipping-label figure {border-inline-start:0;border-top:1px solid var(--line)}
+  .shipping-label footer {padding-top:14px;gap:6px}
+  .shipping-label button {padding:8px 6px;gap:5px;font-size:13px}
+}
+@media screen and (max-width:900px) {
+  .shipping-fields input {font-size:16px}
+}
+@media screen and (max-width:400px) {
+  .shipping-fields {gap:12px 8px}
+  .shipping-fields label input {padding-inline:7px}
+  .shipping-fields small {display:block}
+}
+@media print {
+  .atelier[data-page=shippingLabel]>:not(.canvas),
+  .atelier[data-page=shippingLabel] .content>:not(.shipping-label),
+  .shipping-label form,.shipping-label figcaption {display:none!important}
+  .atelier[data-page=shippingLabel],.atelier[data-page=shippingLabel] .canvas,
+  .atelier[data-page=shippingLabel] .content,.shipping-label,.shipping-label figure,.shipping-label canvas {
+    display:block;width:4in;height:6in;margin:0;padding:0;border:0;
+    border-radius:0;box-shadow:none;background:white;overflow:hidden;animation:none!important
+  }
+}

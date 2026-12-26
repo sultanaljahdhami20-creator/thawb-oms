@@ -6,6 +6,8 @@ import { openFinancialReportPrint } from "./financialReportPrint";
 import { useUIEvent } from "./useUIEvent";
 import { Badge, MultiFilter } from "./UIControls";
 import UIIcon from "./UIIcon";
+import ShippingLabel from "./ShippingLabel";
+import { SENDER_PHONE, loadLabelLogo, ORDER_TYPES_AR, ORDER_TYPES_EN, renderShippingLabel } from "./shippingLabelCanvas";
 
 import {Navigation,SignIn} from './atelier/Shell.jsx'
 import {Brand} from './atelier/Core.jsx'
@@ -46,15 +48,12 @@ ar:{brand:"ثوب",brandSub:"إدارة الطلبات",dashboard:"الرئيس�
 
 
 
-const ORDER_TYPES_EN=["Cotton Full","Full Leather","Cotton & Leather","Hoodie","Mix"];
-const ORDER_TYPES_AR=["قطن كامل","جلد كامل","قطن وجلد","هودي","مكس"];
 const EXPENSE_CATS_AR=["رواتب الموظفين","إيجار المصنع / المحل","مواد خام","مصاريف شحن وتوصيل","فواتير (كهرباء، نت...)","تسويق وإعلانات","مصاريف متنوعة"];
 const EXPENSE_CATS_EN=["Staff Salaries","Factory / Shop Rent","Raw Materials","Shipping & Delivery","Utilities","Marketing & Ads","Miscellaneous"];
 const EXPENSE_ICONS=["👤","🏭","🧵","🚚","💡","📣","📦"];
 
 const DEFAULT_TYPE_COSTS={"Cotton Full":0,"Full Leather":0,"Cotton & Leather":0,"Hoodie":0,"Mix":0,"_default":0};
 const DEFAULT_EXCHANGE_RATE=9.54; // 1 OMR = 9.54 AED
-const SENDER_PHONE="72511952";
 
 const SEED_SETTINGS={
   cycleYear:"2026",
@@ -248,67 +247,7 @@ export default function App(){
     </style></head><body>${labels}<script>window.onload=()=>setTimeout(()=>window.print(),150)</script></body></html>`);
     w.document.close();
   };
-  const loadLabelLogo=()=>new Promise((resolve,reject)=>{
-    const img=new Image();
-    img.onload=()=>resolve(img);img.onerror=reject;
-    img.src=new URL("/thawb-logo.png",window.location.origin).href;
-  });
-  const drawLabelText=(ctx,text,x,y,size,{weight=700,align="right",direction="rtl",color="#111",maxWidth}={})=>{
-    ctx.save();ctx.fillStyle=color;ctx.font=`${weight} ${size}px Arial, Tahoma, sans-serif`;
-    ctx.textAlign=align;ctx.textBaseline="alphabetic";ctx.direction=direction;
-    ctx.fillText(String(text??"--"),x,y,maxWidth);ctx.restore();
-  };
-  const renderLabelCanvas=async(o,logo)=>{
-    const canvas=document.createElement("canvas");canvas.width=768;canvas.height=1152;
-    const ctx=canvas.getContext("2d");
-    ctx.fillStyle="#fff";ctx.fillRect(0,0,768,1152);ctx.strokeStyle="#111";ctx.lineWidth=4;ctx.strokeRect(2,2,764,1148);
-    const line=(x1,y1,x2,y2,width=3)=>{ctx.beginPath();ctx.lineWidth=width;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
-    ctx.drawImage(logo,319,14,130,130);line(0,154,768,154,5);
-
-    drawLabelText(ctx,"رقم الطلب",728,188,18,{maxWidth:220});
-    drawLabelText(ctx,"ORDER NUMBER",40,188,16,{align:"left",direction:"ltr",color:"#4B5563",maxWidth:220});
-    drawLabelText(ctx,(o.id||"").toUpperCase(),384,246,52,{weight:900,align:"center",direction:"ltr",maxWidth:680});
-    line(0,272,768,272);
-
-    drawLabelText(ctx,"اسم المستلم",728,308,18,{maxWidth:260});
-    drawLabelText(ctx,"RECEIVER",40,308,16,{align:"left",direction:"ltr",color:"#4B5563",maxWidth:220});
-    drawLabelText(ctx,o.customer||"--",384,372,36,{weight:800,align:"center",direction:"rtl",maxWidth:688});
-    line(0,404,768,404);line(384,404,384,544,2);
-
-    drawLabelText(ctx,"رقم المستلم",728,440,17,{maxWidth:250});
-    drawLabelText(ctx,"رقم المرسل",344,440,17,{maxWidth:250});
-    drawLabelText(ctx,o.phone||"--",576,504,30,{weight:900,align:"center",direction:"ltr",maxWidth:330});
-    drawLabelText(ctx,SENDER_PHONE,192,504,30,{weight:900,align:"center",direction:"ltr",maxWidth:330});
-    line(0,544,768,544);
-
-    drawLabelText(ctx,"منطقة التوصيل",728,584,18,{maxWidth:280});
-    drawLabelText(ctx,"DELIVERY AREA",40,584,16,{align:"left",direction:"ltr",color:"#4B5563",maxWidth:250});
-    drawLabelText(ctx,o.deliveryArea||"--",384,662,40,{weight:900,align:"center",direction:"rtl",maxWidth:688});
-    line(0,700,768,700);line(250,700,250,842,2);
-
-    const orderType=o.orderType?(rtl?ORDER_TYPES_AR[ORDER_TYPES_EN.indexOf(o.orderType)]||o.orderType:o.orderType):(rtl?"غير محدد":"Not set");
-    drawLabelText(ctx,"عدد الجاكيتات",224,742,17,{maxWidth:200});
-    drawLabelText(ctx,o.jackets||0,125,810,38,{weight:900,align:"center",direction:"ltr",maxWidth:210});
-    drawLabelText(ctx,"نوع الطلب",728,742,17,{maxWidth:220});
-    drawLabelText(ctx,orderType,509,810,28,{weight:900,align:"center",direction:rtl?"rtl":"ltr",maxWidth:470});
-    line(0,842,768,842);
-    drawLabelText(ctx,o.deliveryPaid===false?"التوصيل غير مدفوع":"التوصيل مدفوع",384,877,28,{weight:900,align:"center",maxWidth:688});
-    drawLabelText(ctx,o.deliveryPaid===false?"DELIVERY UNPAID":"DELIVERY PAID",384,903,18,{weight:800,align:"center",direction:"ltr",maxWidth:688});
-
-    const safe=(o.id||"ORDER").toUpperCase().replace(/[^0-9A-Z.-]/g,"").slice(0,20)||"ORDER";
-    const units=[];const narrow=2,wide=5,gap=3;
-    for(let i=0;i<safe.length;i++){
-      const pat=safe.charCodeAt(i)%2===0?[wide,narrow,wide,narrow,narrow]:[narrow,wide,narrow,wide,narrow];
-      for(let j=0;j<pat.length;j++)units.push({bar:j%2===0,width:pat[j],gap:j%2===1?gap:0});
-      units.push({bar:false,width:gap,gap:0});
-    }
-    const totalUnits=units.reduce((sum,u)=>sum+u.width+u.gap,0);const scale=Math.min(2.4,610/totalUnits);
-    let bx=(768-totalUnits*scale)/2;ctx.fillStyle="#000";
-    units.forEach(u=>{if(u.bar)ctx.fillRect(bx,914,u.width*scale,116);bx+=(u.width+u.gap)*scale;});
-    drawLabelText(ctx,(o.id||"").toUpperCase(),384,1072,22,{weight:900,align:"center",direction:"ltr",maxWidth:650});
-    return canvas;
-  };
-  const saveLabelsPdf=async(labelOrders)=>{
+  const saveLabelsPdf=async(labelOrders,{allowShare=true}={})=>{
     if(savingLabels)return;
     const printable=(Array.isArray(labelOrders)?labelOrders:[labelOrders]).filter(Boolean);
     if(!printable.length)return;
@@ -317,16 +256,16 @@ export default function App(){
       const [{jsPDF},logo]=await Promise.all([import("jspdf"),loadLabelLogo()]);
       const pdf=new jsPDF({orientation:"portrait",unit:"in",format:[4,6],compress:true});
       for(let i=0;i<printable.length;i++){
-        const canvas=await renderLabelCanvas(printable[i],logo);
+        const canvas=renderShippingLabel(printable[i],logo,rtl);
         if(i>0)pdf.addPage([4,6],"portrait");
         pdf.addImage(canvas.toDataURL("image/png"),"PNG",0,0,4,6,undefined,"FAST");
       }
       const blob=pdf.output("blob");
       const today=new Date().toISOString().slice(0,10);
-      const fileName=printable.length===1?`THAWB-label-${printable[0].id}.pdf`:`THAWB-labels-${today}.pdf`;
+      const fileName=printable.length===1?`THAWB-label-${String(printable[0].id).replace(/[\\/:*?"<>|]/g,"-")}.pdf`:`THAWB-labels-${today}.pdf`;
       const file=new File([blob],fileName,{type:"application/pdf"});
       let shared=false;
-      if(navigator.canShare?.({files:[file]})){
+      if(allowShare&&navigator.canShare?.({files:[file]})){
         try{await navigator.share({files:[file],title:fileName});shared=true;}
         catch(err){if(err?.name==="AbortError")return;}
       }
@@ -501,7 +440,7 @@ export default function App(){
     }catch{writeError();return false;}
   };
 
-  const can=(perm)=>hasPermission(currentUser,perm);
+  const can=(perm)=>hasPermission(currentUser,perm==="shippingLabel"?"orders":perm);
 
   const adminEdit=(title,fields,values,save)=>{
     if(currentUser?.role!=="admin")return;
@@ -1316,9 +1255,11 @@ export default function App(){
   if(!currentUser)return <SignIn rtl={rtl} toggle={toggleLanguage} email={loginEmail} setEmail={setLoginEmail}
     password={loginPass} setPassword={setLoginPass} error={loginErr} login={doLogin}/>;
 
+  const labelTitle=rtl?"ليبل شحن مخصص":"Custom Shipping Label";
   const sections=[
     [rtl?"العمليات":"Operations",[
-      ["dashboard",t.dashboard],["orders",t.orders],["errors",rtl?"أخطاء الجاكيتات":"Jacket Errors"],
+      ["dashboard",t.dashboard],["orders",t.orders],["shippingLabel",labelTitle],
+      ["errors",rtl?"أخطاء الجاكيتات":"Jacket Errors"],
       ["refunds",rtl?"التعويضات":"Refunds"],["suppliers",t.suppliers]]],
     [rtl?"المالية":"Finance",[
       ["reports",t.reports],["documents",rtl?"الفواتير وعروض الأسعار":"Invoices & Quotations"],
@@ -1353,6 +1294,8 @@ export default function App(){
         {can("documents")&&<div hidden={page!=="documents"}><Module name="papers"><BusinessDocuments currentUser={currentUser} dark={dark}/></Module></div>}
         {page==="dashboard"&&can("dashboard")&&<Overview {...{t,rtl,orders,suppliers,go,can,create}} financial={can("financialSummary")} sales={totSales} paid={totPaid} open={can("orders")?openOrders:null} view={can("orders")?viewOrderRow:null}/>}
         {page==="cancellations"&&can("orders")&&<CancellationRegister rows={cancelled} rtl={rtl} view={setCancelRecord} back={()=>setPage("orders")}/>}
+        {page==="shippingLabel"&&can("orders")&&<ShippingLabel rtl={rtl} t={t} title={labelTitle}
+          saving={savingLabels} onSave={label=>saveLabelsPdf(label,{allowShare:false})}/>}
         {page==="orders"&&can("orders")&&<OrderDesk {...{t,rtl,can,orders,cancelled,suppliers,sort,apply}}
           filters={{statuses:fStatus,suppliers:fSup,urgentOnly,dueOnly}} query={search} search={q=>{setSearch(q);setSelectedOrderIds([])}}
           filtered={sortedOrders} changeSort={changeSort}
@@ -1360,6 +1303,7 @@ export default function App(){
           actions={{view:viewOrderRow,pay:payOrderRow,urgent:urgentOrderRow,remove:deleteOrderRow,cancel:setCancelId,register:showCancellations,create,update:updSt,
             bulk:()=>setShowBulkActions(true),assign:()=>beginAssign(selectedOrderIds)}}
           tools={<>
+              <button onClick={()=>go("shippingLabel")}><UIIcon name="printer"/>{labelTitle}</button>
               <button onClick={showCancellations}><UIIcon name="refunds"/>{rtl?"سجل الإلغاءات":"Cancellation register"} ({cancelled.length})</button>
               {warehouseOrders.length>0&&<button className="label-print-action" onClick={()=>openLabelPrint(warehouseOrders)} style={{background:"#111827",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:"pointer"}}><UIIcon name="documents"/>{rtl?`طباعة ليبلات المخزن (${warehouseOrders.length})`:`Print Warehouse Labels (${warehouseOrders.length})`}</button>}
               {warehouseOrders.length>0&&<button className="label-save-action" disabled={savingLabels} onClick={()=>saveLabelsPdf(warehouseOrders)} style={{background:"#2D7A4F",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontWeight:800,cursor:savingLabels?"wait":"pointer",opacity:savingLabels?0.65:1}}><UIIcon name="download"/>{savingLabels?(rtl?"جارٍ تجهيز PDF...":"Preparing PDF..."):(rtl?`حفظ ملف PDF ‏4×6 (${warehouseOrders.length})`:`Save 4×6 PDF (${warehouseOrders.length})`)}</button>}
