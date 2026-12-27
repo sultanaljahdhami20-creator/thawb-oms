@@ -7,6 +7,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import UIIcon from './UIIcon';
 import JacketQueue, { OrderPicker } from './JacketQueue';
 import JacketDetails from './JacketDetails';
+import CopyNumber from './CopyNumber';
 import { hasPermission } from './permissions';
 import { TABS, TYPES, STAGES, array, reportRows, isClosed, moveStage, initialWorkflow, photos, persistReport, persistLegacyFollowUp, insertReport, reportArrays } from './jacketWorkflow';
 import './jacketErrors.css';
@@ -35,6 +36,7 @@ async function readImages(files, client) {
 }
 function Dialog({
   title,
+  orderRef,
   body,
   close,
   action,
@@ -47,7 +49,7 @@ function Dialog({
   useEffect(() => {
     const previous = document.activeElement;
     const node = dialog.current;
-    (node.querySelector('[data-initial]') || node.querySelector('button'))?.focus();
+    (node.querySelector('[data-initial]') || node.querySelector('.je-close'))?.focus();
     return () => previous?.focus();
   }, []);
   function keyboard(event) {
@@ -69,12 +71,14 @@ function Dialog({
     }
   }
   return <div className="je-overlay">
-    <section data-enter-scope="" ref={dialog} onKeyDown={keyboard} role="dialog" aria-modal="true" aria-label={title} className="je-modal">
+    <section data-enter-scope="" ref={dialog} onKeyDown={keyboard} role="dialog" aria-modal="true" aria-label={orderRef ? title + ' · ' + orderRef : title} className="je-modal">
       <header>
-        <h2>{title}</h2>
+        <h2>{title}{orderRef && <CopyNumber value={orderRef} text={text} label={text('نسخ رقم الطلب', 'Copy order number')}/>}</h2>
         <button className="je-close je-icon" aria-label={text('إغلاق', 'Close')} disabled={busy || imageBusy} onClick={close}><UIIcon name="close"/></button>
       </header>
-      <fieldset disabled={busy || imageBusy}>{body}</fieldset>
+      <div className="je-scroll" tabIndex={0} role="region" aria-label={title}>
+        <fieldset disabled={busy || imageBusy}>{body}</fieldset>
+      </div>
       {error && <p role="alert" className="je-error">{error}</p>}
       {action && <footer>
         <button disabled={busy || imageBusy} onClick={close}>{text('إلغاء', 'Cancel')}</button>
@@ -118,7 +122,6 @@ export default function JacketErrors({
 }) {
   const lock = useRef(false);
   const pendingSubmission=useRef(null);
-  const photoTrigger = useRef(null);
   const [picking, setPicking] = useState(false);
   const [now] = useState(() => Date.now());
   const [factoryRow, setFactoryRow] = useState(null);
@@ -129,7 +132,6 @@ export default function JacketErrors({
     [busy, setBusy] = useState(false),
     [imageBusy, setImageBusy] = useState(false),
     [error, setError] = useState(''),
-    [zoom, setZoom] = useState(null),
     [createOrder, setCreateOrder] = useState('');
   const text = (ar, en) => rtl ? ar : en;
   const label = (items, key) => {
@@ -159,10 +161,6 @@ export default function JacketErrors({
   function closeDetail() {
     setDetail(null);
     if (modalOnly) onCloseNew();
-  }
-  function closeZoom() {
-    setZoom(null);
-    photoTrigger.current?.focus();
   }
   function printFactory(row) {
     if (!openFactoryPrint(row, factoryDraft(row), client, { autoPrint: true })) {
@@ -415,7 +413,7 @@ export default function JacketErrors({
     {!modalOnly && <JacketQueue {...{rows, rtl, text, label, printReports, printFactory, edit}}
       open={setDetail} register={() => setPicking(true)}/>}
     {picking && <Dialog title={text('اختر الطلب', 'Choose an order')} close={() => setPicking(false)} text={text}
-      body={<OrderPicker orders={orders} text={text} rtl={rtl} choose={startReport}/>}/>}
+      body={<OrderPicker orders={orders} text={text} choose={startReport}/>}/>}
     {orderId && !current && <Dialog title={rows.some(r => r.synthetic && r.order_id === orderId)
       ? text('استكمال البلاغ', 'Complete report') : text('تسجيل خطأ جاكيت', 'Register jacket error')} body={<div className="je-form">
       <div className="je-context"><bdi dir="ltr">{orderId}</bdi> · <bdi>{order?.customer}</bdi></div>
@@ -525,12 +523,9 @@ export default function JacketErrors({
       body={<FactoryReportEditor key={factoryRow.id} row={factoryRow} text={text} client={client}
         readImages={files => readImages(files, client)} onSave={saveFactoryReport} busy={busy} onImageBusy={setImageBusy}/>}
       close={() => setFactoryRow(null)} {...{busy, imageBusy, text}}/>}
-    {current && !editor && !factoryRow && <Dialog key={current.id} title={`${text('تفاصيل البلاغ', 'Report details')} · ${current.order_id}`}
+    {current && !editor && !factoryRow && <Dialog key={current.id} title={text('تفاصيل البلاغ', 'Report details')} orderRef={current.order_id}
       body={<JacketDetails row={current} {...{text, label, date, edit, printFactory}} admin={user?.role === 'admin'}
-        age={age(current)} zoom={(photo, button) => {
-          photoTrigger.current = button;
-          setZoom(photo);
-        }} open={setDetail} showFactory={setFactoryRow}
+        age={age(current)} open={setDetail} showFactory={setFactoryRow}
         printCustomer={() => printReports([current])} canMerge={mergeTargets(current).length > 0}
         editReport={() => { closeDetail(); onEdit(current); }}
         editNote={(...args) => { closeDetail(); onEditNote(...args); }}
@@ -538,12 +533,5 @@ export default function JacketErrors({
         dismiss={orders.includes(current.order) ? () => { closeDetail(); onDismiss(current.order); } : null}
         complete={() => startReport(current.order_id)}/>}
       close={closeDetail} {...{busy, imageBusy, text}}/>}
-    {zoom && <div className="je-zoom" onKeyDown={event => {
-      if (event.key === 'Escape') closeZoom();
-      if (event.key === 'Tab') event.preventDefault();
-    }} role="dialog" aria-modal="true" aria-label={text('عرض الصورة', 'Image preview')}>
-      <button autoFocus onClick={closeZoom}>{text('إغلاق', 'Close')} <UIIcon name="close"/></button>
-      <StoredPhoto src={zoom.url} alt={zoom.caption || ''}/><p>{zoom.caption}</p>
-    </div>}
   </div>;
 }

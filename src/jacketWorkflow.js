@@ -265,11 +265,14 @@ export function reportQueue(rows, filters, queue) {
     counts: { open: open.length, closed: closed.length, all: matches.length } };
 }
 
+export function isReportPhoto(photo) {
+  return /^(https?:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(photo?.url || '');
+}
 export function photos(report) {
   return [...array(report.relatedReports).flatMap(photos),...(report.error_image_url ? [{
     url: report.error_image_url,
     caption: ''
-  }] : []), ...array(report.notes).flatMap(n => array(n.photos))].filter(p => /^(https?:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(p.url || ''));
+  }] : []), ...array(report.notes).flatMap(n => array(n.photos))].filter(isReportPhoto);
 }
 export async function persistReport(client, report, patch) {
   reportArrays(report);

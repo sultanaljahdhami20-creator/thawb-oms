@@ -76,7 +76,6 @@
   border-radius: 17px;
   background: var(--je-bg);
   box-shadow: var(--shadow, none);
-  scroll-margin-top: 12px;
 }
 .je-bar { margin-inline: var(--inset); border-bottom: 1px solid var(--je-border) }
 .je-queues { display: flex; gap: 22px }
@@ -141,7 +140,7 @@
 }
 .je-headings { background: var(--je-soft); font-size: 12px; color: var(--je-muted); font-weight: 600; padding-block: 11px }
 .je-case { position: relative; line-height: 1.6; overflow-wrap: anywhere }
-.je-case + .je-case, .je-board > nav { border-top: 1px solid var(--je-border) }
+.je-case + .je-case { border-top: 1px solid var(--je-border) }
 .je-case:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit }
 .je-case:hover, .je-case:focus-within { background: color-mix(in srgb, var(--je-soft) 66%, var(--je-bg)) }
 .je-identity, .je-issue, .je-progress, .je-follow { display: grid; justify-items: start; gap: 4px }
@@ -180,7 +179,6 @@
 .je .je-view:focus-visible::after { outline: 2px solid var(--je-blue); outline-offset: -2px }
 .je-empty { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 50px 16px }
 .je .je-empty svg { width: 34px; height: 34px; color: var(--je-muted) }
-.je-board > nav { font-size: 13px }
 
 @container reports (max-width: 930px) {
   .je-board { --inset: 15px }
@@ -259,7 +257,7 @@
 
 /* Keep the order reference and actions in reach while reviewing a long report. */
 body:has(.je-overlay) .app-main { overflow: hidden }
-.je-overlay, .je-zoom {
+.je-overlay {
   position: fixed; inset: 0; z-index: 260;
   display: flex; justify-content: center; align-items: center;
   padding: 16px; background: #101f3966; overscroll-behavior: contain;
@@ -272,13 +270,14 @@ body:has(.je-overlay) .app-main { overflow: hidden }
   overflow: hidden !important; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere;
   --space: 22px;
 }
+.je-modal:has(.je-details) { width: 760px }
 .je-modal:has(.je-factory-fields) { width: 820px }
 .je-modal > header, .je-modal > footer {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 12px var(--space); flex-shrink: 0;
 }
 .je-modal > header { border-bottom: 1px solid var(--je-border) }
-.je-modal > header h2 { font-size: 18px }
+.je-modal > header h2 { font-size: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px }
 .je-modal .je-close { flex-shrink: 0 }
 .je-modal > footer {
   justify-content: end; border-top: 1px solid var(--je-border);
@@ -286,8 +285,10 @@ body:has(.je-overlay) .app-main { overflow: hidden }
 }
 .je-modal > footer button { min-width: 100px }
 .je-modal fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0 }
-.je-modal > fieldset {
-  overflow: auto; overscroll-behavior: contain; min-height: 0;
+/* Fieldsets have an anonymous content box in browsers. Scroll a regular flex item instead. */
+.je-scroll {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--je-muted) transparent;
   padding: var(--space); scroll-padding: 12px;
 }
 .je-modal > .je-error { padding: 8px var(--space); max-height: 25dvh; overflow: auto; font-size: 13px }
@@ -311,26 +312,53 @@ body:has(.je-overlay) .app-main { overflow: hidden }
 .je-options button > span:first-child { display: grid; margin-inline-end: auto; gap: 3px }
 .je-options small { font-weight: 400 }
 .je-options p { padding-block: 32px; text-align: center }
-.je-customer > div { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap }
+.je-customer { align-items: flex-start }
+.je-contacts { display: grid; gap: 5px; font-size: 13px; min-width: 0 }
+.je-contacts > div { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap }
 .je-customer strong { font-size: 17px }
-.je-details a { color: var(--je-blue); text-underline-offset: 4px }
+.je-scroll:focus-visible { outline-offset: -3px }
+.je-number, .je-phone { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100% }
+.je-number { position: relative }
+.je .je-number button {
+  color: var(--je-blue); font-size: 15px; padding: 5px 10px;
+  background: color-mix(in srgb, var(--je-blue) 7%, var(--je-bg));
+  border-color: transparent; font-variant-numeric: tabular-nums;
+}
+.je-number bdi { user-select: text; -webkit-user-select: text; unicode-bidi: isolate }
+.je-number [role=status] {
+  position: absolute; z-index: 2; top: calc(100% + 2px); inset-inline-start: 0;
+  font-size: 12px; font-weight: 600; text-align: center; pointer-events: none;
+  background: #202f4d; color: white; padding: 4px 9px; border-radius: 7px;
+  box-shadow: 0 3px 8px #09132733;
+}
+.je-number [role=status]:empty { display: none }
+.je-phone a { display: inline-flex; align-items: center; min-height: 40px; padding-inline: 6px; color: var(--je-blue); font-size: 13px; text-underline-offset: 4px }
 .je-details h3 { font-size: 15px }
-.je-summary { display: grid; gap: 8px }
+.je-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 18px }
 .je-summary strong { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 16px }
-.je-summary p { color: var(--je-text); white-space: pre-wrap }
+.je-summary dl {
+  display: flex; gap: 8px 18px; flex-wrap: wrap; margin: 3px 0;
+  border-block: 1px solid var(--je-border); padding-block: 9px;
+}
+.je-summary dl > div { flex: 1 1 125px; min-width: 0 }
+.je-summary dt { font-size: 12px; color: var(--je-muted) }
+.je-summary dd { margin: 0; font-weight: 600 }
+.je-note { white-space: pre-wrap; line-height: 1.8; overflow-wrap: anywhere }
 .je-place { font-size: 13px }
 .je-times { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--je-muted); padding-top: 5px }
-.je-contacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px }
 .je-docs { padding-top: 14px }
-.je-event { position: relative; border-inline-start: 2px solid var(--je-border); padding: 5px 16px 14px; margin-inline-start: 4px }
+.je-history { border-top: 1px solid var(--je-border) }
+.je-history > .je-rowhead { margin-block: 12px; gap: 2px 12px }
+.je-event { position: relative; border-inline-start: 2px solid var(--je-border); padding-inline-start: 16px; margin-inline-start: 4px }
 .je-event::before {
-  content: ''; position: absolute; top: 13px; inset-inline-start: -5px; width: 8px; height: 8px;
+  content: ''; position: absolute; top: 11px; inset-inline-start: -5px; width: 8px; height: 8px;
   border-radius: 50%; background: var(--je-muted); box-shadow: 0 0 0 3px var(--je-bg);
 }
 .je-event:first-of-type::before { background: var(--je-link) }
-.je-event > div { white-space: pre-wrap }
-.je-event small { display: flex; gap: 2px 12px; align-items: center; flex-wrap: wrap; margin-top: 4px }
-.je-event button.je-link { min-height: 28px }
+.je-event:not(:last-of-type) { padding-bottom: 20px }
+.je-event small { display: flex; gap: 2px 12px; align-items: center; flex-wrap: wrap; min-height: 30px; margin-bottom: 4px }
+.je-event button.je-link { min-height: 30px; margin-inline-start: auto }
+.je-entry + .je-entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--je-border) }
 
 /* The file controls stay keyboard accessible and use the native camera or picker. */
 .je-form label.je-upload {
@@ -338,13 +366,35 @@ body:has(.je-overlay) .app-main { overflow: hidden }
   border: 1px dashed var(--je-muted); border-radius: 10px; padding: 9px 14px;
 }
 .je-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-.je-thumbs, .je-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(134px,100%), 1fr)); gap: 10px; margin-top: 10px }
-.je-thumbs > div, .je-gallery button { display: grid; gap: 6px; padding: 5px; min-width: 0; text-align: start }
-.je-thumbs img, .je-gallery img { width: 100%; height: 120px; border-radius: 7px; background: var(--je-soft); object-fit: contain }
-.je-gallery span { font-weight: 400; font-size: 12px; text-align: center }
-.je-zoom { z-index: 300; background: #091327eb; flex-direction: column; gap: 14px; overflow-wrap: anywhere }
-.je-zoom img { min-height: 0; max-width: 100%; max-height: 78dvh; object-fit: contain }
-.je-zoom p, .je-zoom [role=alert] { color: white; max-height: 18dvh; overflow: auto }
+.je-thumbs, .je-gallery {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(145px,100%), 1fr));
+  gap: 10px; margin-top: 10px;
+}
+.je-thumbs > div, .je .je-gallery button {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px;
+  padding: 5px; min-width: 0; text-align: start;
+}
+.je-thumbs img, .je-gallery img {
+  width: 100%; height: auto; aspect-ratio: 4/3; border-radius: 7px;
+  background: var(--je-soft); object-fit: contain; display: block;
+}
+.je .je-gallery button { cursor: zoom-in }
+.je-gallery span { font-weight: 400; font-size: 12px; text-align: center; overflow-wrap: anywhere }
+.je-gallery span[title] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.je-zoom[open] {
+  width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: transparent; color: white; overflow-wrap: anywhere; overscroll-behavior: contain;
+  display: flex; align-items: center; flex-direction: column; gap: 12px;
+}
+.je-zoom::backdrop { background: #091327f5 }
+.je-zoom img { flex: 1; min-height: 0; width: 100%; object-fit: contain }
+.je-zoom p { color: white; max-height: 18dvh; overflow: auto; white-space: pre-wrap }
+.je-zoom [role=alert] { margin-block: auto }
+.je .je-zoom button { color: var(--je-text); min-height: 44px }
+.je-zoom-close { align-self: flex-end }
+.je-zoom-controls { display: flex; align-items: center; justify-content: center; gap: 20px }
+.je-zoom-controls bdi { min-width: 64px; text-align: center }
 .je-factory-issue { padding: 14px; border: 1px solid var(--je-border); border-radius: 12px; display: grid; gap: 12px; min-width: 0 }
 .je-factory-issue .je-factory-issue { background: var(--je-soft); border: 0 }
 .je-factory-issue h2 { font-size: 17px }
@@ -360,13 +410,16 @@ body:has(.je-overlay) .app-main { overflow: hidden }
   .je-overlay { align-items: end; padding: 0 }
   .je-overlay .je-modal { --space: 16px; width: 100%; max-height: 94dvh !important; border-radius: 20px 20px 0 0 }
   .je-modal > header { padding-block: 8px }
-  .je-modal > fieldset:last-child { padding-bottom: max(var(--space), env(safe-area-inset-bottom)) }
+  .je-scroll:last-child { padding-bottom: max(var(--space), env(safe-area-inset-bottom)) }
   .je-modal > footer button, .je-actions > :is(button, label) { flex: 1 1 auto }
   .je-modal [data-enter-submit]::after { display: none }
   .je-factory-photos { grid-template-columns: minmax(0, 1fr); gap: 16px }
   .je-factory-issue { padding: 10px; grid-template-columns: minmax(0, 1fr) }
   .je-customer { gap: 3px 16px }
   .je-summary { padding: 12px }
+  .je-summary dl > div { flex-basis: 100px }
+  .je-thumbs, .je-gallery { grid-template-columns: repeat(auto-fill, minmax(min(124px,100%), 1fr)); gap: 8px }
+  .je-modal > header h2 { font-size: 16px }
   .je-docs button { flex-basis: 100% }
   .je-options button { gap: 8px }
 }

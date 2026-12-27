@@ -1,7 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import UIIcon from './UIIcon';
-import ResultPagination from './ResultPagination';
-import { resultPage } from './orderFilters';
 import { TABS, TYPES, STAGES, array, isClosed, originalNotes, photos, reportQueue, reportSearch } from './jacketWorkflow';
 import { factoryReport } from './factoryReport';
 
@@ -18,34 +16,26 @@ function Search({ value, change, placeholder, text, initial }) {
   </div>;
 }
 
-export function OrderPicker({ orders, text, choose, rtl }) {
+export function OrderPicker({ orders, text, choose }) {
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
   const results = useMemo(() => {
     const matches = reportSearch(query);
     return orders.filter(order => matches(order));
   }, [orders, query]);
-  const paging = resultPage(results, page, 20);
   const picker = useRef(null);
   return <div className="je-picker" ref={picker}>
     <Search value={query} change={value => {
       setQuery(value);
-      setPage(1);
       picker.current?.scrollIntoView({ block: 'start' });
     }} text={text} initial placeholder={text('رقم الطلب أو اسم العميل أو الهاتف', 'Order number, customer or phone')}/>
     <div className="je-options">
-      {paging.rows.map(o => <button key={o.id} onClick={() => choose(o.id)}>
+      {results.map(o => <button key={o.id} onClick={() => choose(o.id)}>
         <span><strong><bdi>{o.customer || '—'}</bdi></strong><small dir="ltr">{o.id} · {o.phone || '—'}</small></span>
         <span className="je-quantity"><UIIcon name="jacket"/>{o.jackets ?? '—'}</span>
         <span className="je-forward"><UIIcon name="chevron"/></span>
       </button>)}
       {!results.length && <p role="status">{text('لا توجد طلبات مطابقة', 'No matching orders')}</p>}
     </div>
-    <ResultPagination page={paging.page} pages={paging.pages} rtl={rtl}
-      onChange={value => {
-        setPage(value);
-        picker.current?.scrollIntoView({ block: 'start' });
-      }}/>
   </div>;
 }
 
@@ -138,12 +128,9 @@ export default function JacketQueue({ rows, text, label, rtl, register, open, ed
   const [queue, setQueue] = useState('open');
   const [filters, setFilters] = useState(defaults);
   const [expanded, setExpanded] = useState(false);
-  const [page, setPage] = useState(1);
-  const list = useRef(null);
   const { tab, stage, kind, search, from, to, sort, merged } = filters;
   const { shown, counts, orderCount } = useMemo(() =>
     reportQueue(merged ? rows : rows.filter(r => !r.merged_into), filters, queue), [rows, filters, merged, queue]);
-  const paging = resultPage(shown, page, 20);
   const formatter = new Intl.DateTimeFormat(rtl ? 'ar-OM-u-nu-latn' : 'en-GB', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Muscat'
   });
@@ -153,17 +140,12 @@ export default function JacketQueue({ rows, text, label, rtl, register, open, ed
   const options = items => items.map(([id, ar, en]) => <option key={id} value={id}>{text(ar, en)}</option>);
   function change(patch) {
     setFilters({ ...filters, ...patch });
-    setPage(1);
   }
   function changeState(state) {
     // An exact state must be reachable even when starting from the opposite queue.
     if (state === 'refund') setQueue('all');
     else if (state !== 'all' && queue !== 'all') setQueue(isClosed({ state }) ? 'closed' : 'open');
     change({ tab: state });
-  }
-  function switchQueue(id) {
-    setQueue(id);
-    setPage(1);
   }
   const clear = () => change(defaults);
   return <div className="je-desk">
@@ -179,10 +161,10 @@ export default function JacketQueue({ rows, text, label, rtl, register, open, ed
       </div>
     </header>
 
-    <section className="je-board" ref={list}>
+    <section className="je-board">
       <div className="je-bar">
         <div className="je-queues" role="group" aria-label={text('عرض البلاغات', 'Show reports')}>
-          {queues.map(([id, ar, en]) => <button key={id} aria-pressed={queue === id} onClick={() => switchQueue(id)}>
+          {queues.map(([id, ar, en]) => <button key={id} aria-pressed={queue === id} onClick={() => setQueue(id)}>
             {text(ar, en)} <b>{counts[id]}</b>
           </button>)}
         </div>
@@ -221,23 +203,19 @@ export default function JacketQueue({ rows, text, label, rtl, register, open, ed
           from && text('من ', 'From ') + from, to && text('إلى ', 'To ') + to, merged && text('مع المدمجة', 'With merged copies')].filter(Boolean).join(' · ')}</span>}
         <button className="je-link" onClick={clear}>{text('مسح الفلاتر', 'Clear filters')}</button>
       </div>}
-      {paging.rows.length > 0 ? <>
+      {shown.length > 0 ? <>
         <div aria-hidden="true" className="je-columns je-headings">
           <span>{text('العميل والطلب', 'Customer & order')}</span>
           <span>{text('الخطأ والعدد المتضرر', 'Issue & affected jackets')}</span>
           <span>{text('الحالة ومكان الجاكيت', 'Status & location')}</span>
           <span>{text('المتابعة', 'Follow-up')}</span>
         </div>
-        {paging.rows.map(row => <ReportLine key={row.id} {...{row, text, label, shortDate, open, edit, printFactory}}/>)}
-        <ResultPagination page={paging.page} pages={paging.pages} rtl={rtl} onChange={value => {
-          setPage(value);
-          list.current?.scrollIntoView({ block: 'start' });
-        }}/>
+        {shown.map(row => <ReportLine key={row.id} {...{row, text, label, shortDate, open, edit, printFactory}}/>)}
       </> : <div className="je-empty" role="status">
         <UIIcon name={filtered ? 'search' : 'check'}/>
         <strong>{filtered ? text('ما حصلنا بلاغات مطابقة', 'No matching reports')
           : queue === 'open' ? text('لا توجد بلاغات مفتوحة', 'No open reports') : text('لا توجد بلاغات في هذه القائمة', 'No reports in this list')}</strong>
-        {queue !== 'all' && counts.all > 0 && <button onClick={() => switchQueue('all')}>{text('عرض الكل', 'Show all')} ({counts.all})</button>}
+        {queue !== 'all' && counts.all > 0 && <button onClick={() => setQueue('all')}>{text('عرض الكل', 'Show all')} ({counts.all})</button>}
       </div>}
     </section>
   </div>;

@@ -125,9 +125,9 @@ test('registration dates use Muscat midnight regardless of the device timezone',
 
 // Render real components with the database module disabled. This catches shape
 // mismatches between normal, legacy and linked records before the app ships.
-test('Arabic and English lists render both legacy and normal cases, with closed cases hidden initially', async () => {
+async function offlineComponent(path, name = 'default') {
   const require = createRequire(import.meta.url);
-  const input = fileURLToPath(new URL('../src/JacketErrors.jsx', import.meta.url));
+  const input = fileURLToPath(new URL(path, import.meta.url));
   const mock = {
     name: 'offline-reports', enforce: 'pre',
     resolveId(source) { if (/^\.\/supabase(?:\.js)?$/.test(source)) return '\0no-backend'; },
@@ -139,7 +139,29 @@ test('Arabic and English lists render both legacy and normal cases, with closed 
   assert(!Object.keys(bundle.modules).some(file => file.endsWith('/src/supabase.js')));
   const mod = {exports:{}};
   new Function('exports','module','require',bundle.code)(mod.exports,mod,require);
-  const Component = mod.exports.default ?? mod.exports;
+  return mod.exports[name] ?? mod.exports;
+}
+
+test('the jacket queue and order picker show all matches beyond the former 20-row limit', async () => {
+  const Reports = await offlineComponent('../src/JacketErrors.jsx');
+  const Picker = await offlineComponent('../src/JacketQueue.jsx', 'OrderPicker');
+  const orders = Array.from({length: 45}, (_, i) => ({...order, id: 'ORDER-' + (i + 1)}));
+  const reports = orders.map((o, i) => report(i + 1, 'active', {}, {order_id: o.id}));
+  for (const rtl of [true, false]) {
+    const text = (ar, en) => rtl ? ar : en;
+    const list = renderToStaticMarkup(createElement(Reports, {orders, reports, rtl}));
+    const picker = renderToStaticMarkup(createElement(Picker, {orders, text}));
+    assert.equal((list.match(/<article/g) || []).length, 45);
+    assert.equal((picker.match(/<button/g) || []).length, 45);
+    for (const html of [list, picker]) {
+      assert.match(html, /ORDER-45/);
+      assert.doesNotMatch(html, /<nav|صفحات النتائج|Result pages/);
+    }
+  }
+});
+
+test('Arabic and English lists render both legacy and normal cases, with closed cases hidden initially', async () => {
+  const Component = await offlineComponent('../src/JacketErrors.jsx');
   const orders = [order, {id:'legacy', status:13, errorNotes:[{text:'Original note'}]}];
   const reports = [report('r-1','new'),report(2,'resolved',{}, {error_description:'Closed issue'}),report(3,'paused')];
   for (const rtl of [true,false]) {
@@ -150,5 +172,38 @@ test('Arabic and English lists render both legacy and normal cases, with closed 
     assert.ok(html.includes(rtl?'متابعة البلاغات':'Jacket reports'));
     assert.ok(!html.includes('Closed issue'));
     assert.ok(!html.includes('undefined'));
+  }
+});
+
+test('report details show the complete timeline and keep photos and phone actions with their sources', async () => {
+  const Details = await offlineComponent('../src/JacketDetails.jsx');
+  const photo = name => ({url:'https://example.test/' + name, caption:name});
+  const original = {...order, errorNotes:[{at:'2026-11-01', text:'First note', photos:[photo('original.jpg')]}]};
+  const main = report(1, 'active', {}, {error_image_url:photo('main.jpg').url});
+  main.notes.push(
+    {type:'note', at:'2026-11-05', text:'Last note', photos:[photo('main.jpg'), {url:'javascript:alert(1)'}]},
+    {type:'contact', phone:'+968 9000 0001'},
+    {type:'factory_report', at:'2026-11-03', issues:[
+      {jacketNumber:2, problem:'Wrong logo', correction:'Replace logo', received:photo('received.jpg'), expected:photo('expected.jpg')}
+    ], formPhoto:photo('form.jpg')}
+  );
+  const linked = report(2, 'active');
+  linked.notes.push({type:'note', at:'2026-11-04', photos:[photo('linked.jpg')]}, {type:'duplicate_link', target_id:1});
+  const [row] = reportRows([original], [main, linked]);
+  for (const rtl of [true, false]) {
+    const text = (ar, en) => rtl ? ar : en;
+    const html = renderToStaticMarkup(createElement(Details, {row, text, label:(_,key)=>key, date:v=>v}));
+    assert.match(html, /<section class="je-history">/);
+    assert.ok(html.includes(text('نسخ رقم الهاتف', 'Copy phone number') + ' ' + order.phone));
+    assert.ok(html.includes(text('نسخ رقم الهاتف', 'Copy phone number') + ' +968 9000 0001'));
+    assert.ok(html.includes('href="tel:91234567"'));
+    assert.ok(html.includes(text('عرض كل الصور', 'View all photos') + ' (6)'));
+    assert.doesNotMatch(html, /javascript:/);
+    assert.equal((html.match(/<img /g) || []).length, 6);
+    const entries = html.split('<article class="je-event">');
+    assert.match(entries[1], /Last note.*main\.jpg/);
+    assert.match(entries[2], /#2.*linked\.jpg/);
+    assert.match(entries[3], /Wrong logo.*Replace logo.*received\.jpg.*expected\.jpg.*form\.jpg/);
+    assert.match(entries[4], /First note.*original\.jpg/);
   }
 });
