@@ -80,7 +80,8 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
   let fly = null, until = 0, frame = 0, width = 1, height = 1
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const wake = (ms = 400) => { until = Math.max(until, performance.now() + ms) }
-  const distance = fit => { const t = Math.tan(camera.fov * Math.PI / 360); return Math.max(.94 * fit / (2 * t), 1.07 * fit / (2 * t * camera.aspect)) + .12 }
+  const distance = fit => { const t = Math.tan(camera.fov * Math.PI / 360); const clear = height > 200 ? height / (height - 66) : 1 // room for the view buttons under the jacket
+    return Math.max(.94 * fit * clear / (2 * t), 1.07 * fit / (2 * t * camera.aspect)) + .12 }
   const placeAt = ([az, up, look, fit]) => { const a = az * Math.PI / 180, d = distance(fit); return { a, p: Math.PI / 2 - up, d, t: new THREE.Vector3(...look) } }
   const spot = new THREE.Spherical()
   const put = ({ a, p, d, t }) => { controls.target.copy(t); camera.position.setFromSpherical(spot.set(d, p, a)).add(t); camera.lookAt(t); controls.maxDistance = distance(1.02) * 1.15; controls.minDistance = .55 }
@@ -200,13 +201,13 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
     draw(); pin()
   }
   controls.addEventListener('start', () => { fly = null; wake(1200) }); controls.addEventListener('change', () => wake(250))
-  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { fly = null; put(placeAt(VIEWS[current])) } draw(); pin(); wake() }
+  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.setViewOffset(width, height, 0, 24, width, height); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { fly = null; put(placeAt(VIEWS[current])) } draw(); pin(); wake() }
   const ro = new ResizeObserver(resize); ro.observe(host); resize(); put(placeAt(VIEWS.hero)); frame = requestAnimationFrame(tick)
 
   function snapshots(w = 800, h = 760, names = ['front', 'back', 'right', 'left'], background = '#eceae6') {
-    const keep = { ...now(), aspect: camera.aspect, ratio: renderer.getPixelRatio() }; renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); scene.background = new THREE.Color(background)
+    const keep = { ...now(), aspect: camera.aspect, ratio: renderer.getPixelRatio() }; renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); scene.background = new THREE.Color(background)
     const shots = names.map(n => { put(placeAt(VIEWS[n])); camera.updateMatrixWorld(); draw(); return canvas.toDataURL('image/jpeg', .9) })
-    scene.background = null; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = keep.aspect; camera.updateProjectionMatrix(); put(keep); camera.updateMatrixWorld(); draw(); pin(); return shots
+    scene.background = null; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = keep.aspect; camera.setViewOffset(width, height, 0, 24, width, height); put(keep); camera.updateMatrixWorld(); draw(); pin(); return shots
   }
   return {
     update, view, select, sizes: () => Object.fromEntries([...patches].filter(([, e]) => e.art).map(([id, e]) => [id, e.art.real])), snapshots, setDots: d => { dots = d; pin(); wake() }, design: () => design,
