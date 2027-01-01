@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import modelUrl from './assets/jacket.glb?url'
 import model from './assets/jacket.json'
 import markUrl from './assets/mark.png'
-import { ALL_ZONES, RIBS, ZONES, color, limit, partAt, zone } from './catalog'
+import { ALL_ZONES, RIBS, color, limit, partAt, zone } from './catalog'
 import { isFilled } from './order'
 import { Surface } from './surface'
 import { buildPatch, loadImage } from './patchArt'
@@ -87,7 +87,8 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
   let fly = null, until = 0, frame = 0, width = 1, height = 1
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const wake = (ms = 400) => { until = Math.max(until, performance.now() + ms) }
-  const distance = fit => { const t = Math.tan(camera.fov * Math.PI / 360); const clear = height > 200 ? height / (height - 66) : 1 // room for the view buttons under the jacket
+  const short = () => width < 700 && height < 420 // a phone: the header lies over the top of the picture
+  const distance = fit => { const t = Math.tan(camera.fov * Math.PI / 360); const clear = height > 200 ? height / (height - (short() ? 108 : 66)) : 1 // room for the view buttons under the jacket
     return Math.max(.94 * fit * clear / (2 * t), 1.07 * fit / (2 * t * camera.aspect)) + .12 }
   const placeAt = ([az, up, look, fit]) => { const a = az * Math.PI / 180, d = distance(fit); return { a, p: Math.PI / 2 - up, d, t: new THREE.Vector3(...look) } }
   const spot = new THREE.Spherical()
@@ -280,13 +281,6 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
   }
   const touches = new Map()
   canvas.addEventListener('pointerdown', onDown, true); canvas.addEventListener('pointermove', onDrag); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', e => { touches.delete(e.pointerId); drag = press = null; controls.enabled = true })
-  // A sticker let go over the jacket lands right there: the nearest position, shifted to the finger.
-  function target(x, y, taken = []) {
-    const r = canvas.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null
-    aim({ clientX: x, clientY: y }); const h = ray.intersectObjects(['front', 'back', 'sleeve+', 'sleeve-', 'placket'].map(n => panels[n]), false)[0]; if (!h || h.object.name === 'placket') return null
-    const near = ZONES.filter(z => z.panel === h.object.name).map(z => ({ id: z.id, d: Math.hypot(z.at[0] - h.uv.x, z.at[1] - h.uv.y), z })).sort((a, b) => taken.includes(a.id) - taken.includes(b.id) || a.d - b.d)[0]
-    return { id: near.id, ...limit(near.z, h.uv.x - near.z.at[0], h.uv.y - near.z.at[1]) }
-  }
   // The ring around the chosen patch: its corner handle resizes and turns.
   let ringEl = null
   function grip(e) {
@@ -332,7 +326,7 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     pace(ms); draw(); pin()
   }
   controls.addEventListener('start', () => { fly = null; showing = false; seen = performance.now(); wake(1200) }); controls.addEventListener('change', () => wake(250))
-  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.setViewOffset(width, height, 0, 24, width, height); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { const to = aimAt(...current); if (fly) fly.from.d = fly.to.d = to.d; else put(to) } draw(); pin(); wake() }
+  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.setViewOffset(width, height, 0, short() ? 2 : 24, width, height); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { const to = aimAt(...current); if (fly) fly.from.d = fly.to.d = to.d; else put(to) } draw(); pin(); wake() }
   const ro = new ResizeObserver(resize); ro.observe(host); resize(); put(placeAt(VIEWS.hero)); frame = requestAnimationFrame(tick)
 
   // One full turn that ends on the given side; the new look goes on while the jacket is turning.
@@ -349,10 +343,10 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     for (const e of patches.values()) if (e.art) { e.start = 0; e.pose.uLift.value = e.pose.uTurn.value = 0; e.pose.uScale.value = 1; e.mesh.visible = e.under.visible = true }
     renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); if (background) scene.background = new THREE.Color(background)
     const t = Math.tan(camera.fov * Math.PI / 360), shots = names.map(n => { const v = placeAt(VIEWS[n]); v.d = Math.max(.86 / (2 * t), 1 / (2 * t * camera.aspect)) + .12; controls.maxDistance = 9; controls.target.copy(v.t); camera.position.setFromSpherical(spot.set(v.d, v.p, v.a)).add(v.t); camera.lookAt(v.t); camera.updateMatrixWorld(); draw(); return canvas.toDataURL(type, .92) })
-    scene.background = null; floor.visible = true; motion.uWind.value = m.wind; shared.front.value = m.front; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = width / height; camera.setViewOffset(width, height, 0, 24, width, height); put(keep); draw(); pin(); return shots
+    scene.background = null; floor.visible = true; motion.uWind.value = m.wind; shared.front.value = m.front; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = width / height; camera.setViewOffset(width, height, 0, short() ? 2 : 24, width, height); put(keep); draw(); pin(); return shots
   }
   return {
-    update, view, select, whirl, celebrate, poke, hold: on => { held = on; seen = performance.now() }, target, grip, snapshots, ring: el => { ringEl = el; wake() },
+    update, view, select, whirl, celebrate, poke, hold: on => { held = on; seen = performance.now() }, grip, snapshots, ring: el => { ringEl = el; wake() },
     sizes: () => Object.fromEntries([...patches].filter(([, e]) => e.art).map(([id, e]) => [id, e.art.real])), setDots: d => { dots = d; pin(); wake() },
     dispose() { disposed = true; cancelAnimationFrame(frame); ro.disconnect(); controls.dispose(); [...patches.values(), ...leaving].forEach(bin); patches.clear(); bitGeo.dispose(); shade.dispose(); renderer.dispose(); canvas.remove() },
   }

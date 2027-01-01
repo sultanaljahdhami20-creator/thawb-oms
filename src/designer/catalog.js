@@ -108,8 +108,6 @@ SHAPES.find(l => l.id === 'laurel').svg = (a, b) => {
 
 const item = (o) => ({ dx: 0, dy: 0, rot: 0, finish: 'chenille', backing: null, ...o })
 export const LIBRARY = [...STICKERS, ...SHAPES]
-// Uploaded designs land on the first free position in this order.
-export const FILL = ['chestL', 'back', 'sleeveL1', 'sleeveR1', 'chestR', 'sleeveL2', 'sleeveR2', 'sleeveL3', 'sleeveR3']
 export const blankItem = item
 export const colorName = (id, t) => id ? t(color(id).ar, color(id).en) : t('بدون', 'None')
 // Page colour behind the jacket while designing: a step away from the cloth, never a colour that competes with it.

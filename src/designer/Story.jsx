@@ -21,8 +21,8 @@ const scenes = t => ({
     [t('ثوب يستلم ملف التصنيع', 'THAWB gets the production file'), t('٣ صفحات: الجاكيت والباتشات والأسماء.', 'Three pages: the jacket, the patches and the names.'), <div className="sc make" key="e"><FileArchive/>{[0, 1, 2].map(i => <span key={i} className={'k' + i}>{jk(namedPicture(i))}</span>)}</div>],
   ],
   single: [
-    [t('ارفع تصميم الظهر', 'Upload the back design'), t('صورة أو PDF، وتشوفها على الجاكيت مباشرة.', 'A picture or PDF, shown on the jacket straight away.'), <div className="sc" key="f"><Turns list={designs}/></div>],
     [t('اختار الألوان', 'Choose the colours'), t('كل طقم ألوان مكتوب اسمه تحته.', 'Every colour set has its name under it.'), <div className="sc" key="g"><Turns list={dyed}/></div>],
+    [t('ارفع تصميم الظهر', 'Upload the back design'), t('صورة أو PDF، وتشوفها على الجاكيت مباشرة.', 'A picture or PDF, shown on the jacket straight away.'), <div className="sc" key="f"><Turns list={designs}/></div>],
     [t('اكتب النص وأرسل', 'Add text and send'), t('حطه وين ما تبغى على الجاكيت، وبعدها يوصلنا طلبك.', 'Put it anywhere on the jacket, then send us the order.'), <div className="sc names" key="h"><Turns list={named}/></div>],
   ],
 })

@@ -7,6 +7,7 @@ Customer page, separate from the team's order system (`index.html`). `npm run de
 - Uploads (pictures, SVG, PDF) are read and their background removed in the browser (`files.js`, `background.js`).
 
 - Customers can crop an uploaded picture (`Cropper.jsx`): pull the corners of one frame, then Done.
+- The designer is five steps, one question each: colours, back, text, pictures, order. Nothing is folded away, and a "More below" bar shows when a step is longer than the screen.
 - A new design starts as a plain jacket. Up to four texts can be added and dragged to any part of it (`FREE_ZONES` in `catalog.js`, `newText` and `placeText` in `dress.js`).
 - The small jacket pictures are photographs of the 3D model. After changing `PRESETS` or the first four `LOOKS`, run `node tools/jacket-pictures/shoot.mjs` (needs Playwright).
 - The shop's own back designs and patches: pictures in `assets/designs/`, listed with their names and file numbers in `backs.js`. They are never recoloured or redrawn; only the customer's name changes. To use a sharper picture, replace `<id>.webp` (transparent ground). On cloth too close to their own colours they get a plain edge around them.
