@@ -1,0 +1,215 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import modelUrl from './assets/jacket.glb?url'
+import model from './assets/jacket.json'
+import markUrl from './assets/mark.png'
+import { ALL_ZONES, RIBS, color, limit, zone } from './catalog'
+import { Surface } from './surface'
+import { buildPatch, loadImage } from './patchArt'
+import { contactMaterial, jacketMaterial, LAYERS, patchMaterial, tiles } from './materials'
+
+const VIEWS = { // azimuth°, height, look-at, how much of the scene to fit (m)
+  front: [0, .04, [0, 1.135, 0], 1], back: [180, .05, [0, 1.135, 0], 1], right: [-78, .04, [-.06, 1.13, .02], .96], left: [78, .04, [.06, 1.13, .02], .96], hero: [-24, .1, [0, 1.135, 0], 1.02],
+}
+const linear = hex => new THREE.Color(hex)
+const artKey = i => JSON.stringify([i.kind, i.src?.length, i.src?.slice(-60), i.text, i.font, i.lib, i.main, i.detail, i.backing, i.finish, i.arch, i.cut, i.tolerance, i.inside, i.size])
+
+function studio() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(.62, .62, .64)
+  const box = (x, y, z, w, h, v) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v * .98), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m) }
+  box(-5, 4, 5, 4, 5, 5); box(6, 2, 2, 2, 6, 3); box(0, 7, 0, 7, 5, 3.4); box(-4, 2, -6, 4, 5, 3.4); box(5, 3, -5, 3, 5, 2.6); box(0, -5, 0, 12, 12, .3)
+  return s
+}
+
+export async function createScene(host, { onPick, onMove, onProgress, onView }) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
+  const canvas = renderer.domElement; host.append(canvas)
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .1, 20)
+  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(studio(), .03).texture; scene.environmentIntensity = .5; pmrem.dispose()
+  const lights = new THREE.Group() // follows the camera so every side is lit like a product photo
+  const key = new THREE.DirectionalLight('#fff6ea', 2.35); key.position.set(-2.3, 2.1, 1.35); key.castShadow = true
+  Object.assign(key.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .5, far: 6 }); key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .006; key.shadow.radius = 5
+  const rim = new THREE.DirectionalLight('#dfe9ff', 1.5); rim.position.set(2.4, 1.4, -1.6)
+  lights.add(key, rim, key.target, rim.target); lights.position.y = 1.12; scene.add(lights)
+
+  const shared = { lining: { value: linear('#3a4560') }, stripe: { value: linear('#fff') }, bands: { value: [0, 0, 0].map(() => new THREE.Vector2()) } }
+  const gltf = await new GLTFLoader().loadAsync(modelUrl, e => onProgress?.(e.loaded, e.total))
+  const mats = { body: jacketMaterial('cloth', shared), sleeves: jacketMaterial('cloth', shared), hem: jacketMaterial('rib', shared, { height: 6.5 }), cuff: jacketMaterial('rib', shared, { height: 7 }), collar: jacketMaterial('rib', shared, { height: 4.9 }) }
+  const jacket = new THREE.Group(), surfaces = {}, panels = {}
+  const meshes = []; gltf.scene.traverse(o => o.isMesh && meshes.push(o))
+  // Names survive in the glTF mesh order written by tools/jacket-model/export.py
+  const names = gltf.parser.json.meshes.map(m => m.name)
+  for (const o of meshes) {
+    const name = names[gltf.parser.associations.get(o)?.meshes ?? meshes.indexOf(o)], g = o.geometry
+    const attr = n => g.attributes[n] || g.attributes[n.toUpperCase()]
+    g.setAttribute('uv', attr('_cm')); g.setAttribute('_seam', attr('_seam')); g.setAttribute('_ao', attr('_ao'))
+    const mat = name === 'hem' ? mats.hem : name.startsWith('cuff') ? mats.cuff : name === 'collar' ? mats.collar : name.startsWith('sleeve') ? mats.sleeves : mats.body
+    const mesh = new THREE.Mesh(g, mat); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; jacket.add(mesh); panels[name] = mesh
+    if (['front', 'back', 'sleeve+', 'sleeve-'].includes(name)) surfaces[name] = new Surface(g)
+  }
+  scene.add(jacket)
+
+  // woven neck label
+  const tag = Object.assign(document.createElement('canvas'), { width: 384, height: 205 }), tg = tag.getContext('2d')
+  tg.fillStyle = '#e05e5c'; tg.fillRect(0, 0, 384, 205); const mk = await loadImage(markUrl); const tint = Object.assign(document.createElement('canvas'), { width: mk.width, height: mk.height }), ti = tint.getContext('2d')
+  ti.drawImage(mk, 0, 0); ti.globalCompositeOperation = 'source-in'; ti.fillStyle = '#fff'; ti.fillRect(0, 0, 999, 999); tg.drawImage(tint, 28, 50, 102, 105)
+  tg.fillStyle = '#fff'; tg.font = '900 52px "Alexandria Variable", Arial'; tg.fillText('THAWB', 148, 108); tg.font = '600 27px "Alexandria Variable", Arial'; tg.fillText('SENIORS', 150, 144)
+  const tagMap = new THREE.CanvasTexture(tag); tagMap.colorSpace = THREE.SRGBColorSpace; tagMap.anisotropy = 8
+  panels.label.material = new THREE.MeshStandardMaterial({ map: tagMap, roughness: .7, side: THREE.DoubleSide, envMapIntensity: .7 }); panels.label.castShadow = false
+
+  // snaps: a coloured cap in a metal ring
+  const cap = new THREE.LatheGeometry([[0, .0032], [.0028, .0031], [.0048, .0026], [.0058, .0018], [.0061, .001]].map(p => new THREE.Vector2(...p)), 36)
+  const ring = new THREE.LatheGeometry([[.0058, .0012], [.0062, .0021], [.0068, .0022], [.0074, .0015], [.0076, 0]].map(p => new THREE.Vector2(...p)), 36)
+  const capMat = new THREE.MeshPhysicalMaterial({ roughness: .28, clearcoat: .8, clearcoatRoughness: .2, side: THREE.DoubleSide }), ringMat = new THREE.MeshStandardMaterial({ color: '#d5d6d8', metalness: 1, roughness: .24, side: THREE.DoubleSide, envMapIntensity: 1.5 })
+  const caps = new THREE.InstancedMesh(cap, capMat, model.snaps.length), rings = new THREE.InstancedMesh(ring, ringMat, model.snaps.length)
+  model.snaps.forEach((s, i) => {
+    const n = new THREE.Vector3(...s.n), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), m = new THREE.Matrix4().compose(new THREE.Vector3(...s.p), q, new THREE.Vector3(1, 1, 1))
+    caps.setMatrixAt(i, m); rings.setMatrixAt(i, m)
+  })
+  caps.castShadow = rings.castShadow = true; caps.frustumCulled = rings.frustumCulled = false; scene.add(caps, rings)
+
+  const fc = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), fg = fc.getContext('2d'), gr = fg.createRadialGradient(128, 128, 0, 128, 128, 128)
+  gr.addColorStop(0, 'rgba(40,36,30,.34)'); gr.addColorStop(.45, 'rgba(40,36,30,.15)'); gr.addColorStop(1, 'rgba(40,36,30,0)'); fg.fillStyle = gr; fg.fillRect(0, 0, 256, 256)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.35, .8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fc), transparent: true, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = .66; scene.add(floor)
+
+  // --- camera -------------------------------------------------------------
+  const controls = new OrbitControls(camera, canvas); Object.assign(controls, { enableDamping: true, dampingFactor: .07, enablePan: false, minPolarAngle: .75, maxPolarAngle: 1.85, rotateSpeed: .8 })
+  let fly = null, until = 0, frame = 0, width = 1, height = 1
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const wake = (ms = 400) => { until = Math.max(until, performance.now() + ms) }
+  const distance = fit => { const t = Math.tan(camera.fov * Math.PI / 360); return Math.max(.94 * fit / (2 * t), 1.07 * fit / (2 * t * camera.aspect)) + .12 }
+  const placeAt = ([az, up, look, fit]) => { const a = az * Math.PI / 180, d = distance(fit); return { a, p: Math.PI / 2 - up, d, t: new THREE.Vector3(...look) } }
+  const spot = new THREE.Spherical()
+  const put = ({ a, p, d, t }) => { controls.target.copy(t); camera.position.setFromSpherical(spot.set(d, p, a)).add(t); camera.lookAt(t); controls.maxDistance = distance(1.02) * 1.15; controls.minDistance = .55 }
+  const now = () => { spot.setFromVector3(camera.position.clone().sub(controls.target)); return { a: spot.theta, p: spot.phi, d: spot.radius, t: controls.target.clone() } }
+  const go = (to, ms = 900) => {
+    const from = now(); to.a = from.a + Math.atan2(Math.sin(to.a - from.a), Math.cos(to.a - from.a))
+    if (calm) { put(to); wake(); return }
+    fly = { from, to, start: performance.now(), ms }; wake(ms + 300)
+  }
+  let current = 'hero'
+  function view(name, zoneId) {
+    current = name; onView?.(name)
+    const v = VIEWS[name]; let to = placeAt(v)
+    if (zoneId) { const s = spotOf(zoneId); to = placeAt(v); to.t.lerp(s.p, .62); to.d = distance(zoneId === 'back' || zone(zoneId).text ? .78 : .56); to.a = zone(zoneId).panel === 'front' ? Math.atan2(s.n.x, s.n.z) * .7 : to.a }
+    go(to)
+  }
+  const spots = {}
+  function spotOf(id, item) {
+    const z = zone(id), k = item ? null : spots[id]; if (k) return k
+    const p = [], n = []; surfaces[z.panel].at(z.at[0] + (item?.dx || 0), z.at[1] + (item?.dy || 0), p, n); const r = { p: new THREE.Vector3(...p), n: new THREE.Vector3(...n) }
+    return item ? r : (spots[id] = r)
+  }
+
+  // --- patches ------------------------------------------------------------
+  const patches = new Map(), layer = new THREE.InstancedBufferAttribute(Float32Array.from({ length: LAYERS }, (_, i) => i / LAYERS), 1)
+  let design = null, selected = null, disposed = false
+  function shape(entry) {
+    const { item, art, id } = entry, z = zone(id); if (!art) return
+    const s = surfaces[z.panel].sheet(z.at[0] + item.dx, z.at[1] + item.dy, art.w, art.h, item.rot * Math.PI / 180)
+    const g = new THREE.InstancedBufferGeometry(); g.instanceCount = LAYERS
+    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(s[k], n))
+    g.setIndex(new THREE.BufferAttribute(s.index, 1)); g.setAttribute('layer', layer); g.computeBoundingSphere()
+    const flat = new THREE.BufferGeometry(); flat.attributes = { position: g.attributes.position, normal: g.attributes.normal, uv: g.attributes.uv }; flat.index = g.index; flat.boundingSphere = g.boundingSphere
+    entry.mesh.geometry.dispose(); entry.under.geometry.dispose(); entry.mesh.geometry = g; entry.under.geometry = flat; wake()
+  }
+  function drop(id) { const e = patches.get(id); if (!e) return; e.token++; scene.remove(e.mesh, e.under); e.mesh.geometry.dispose(); e.under.geometry.dispose(); e.mesh.material.dispose(); e.under.material.dispose(); e.maps?.forEach(t => t.dispose()); patches.delete(id); wake() }
+  async function paint(entry) {
+    const token = ++entry.token, item = entry.item, art = await buildPatch(item).catch(() => null)
+    if (disposed || token !== entry.token) return
+    if (!art) { entry.mesh.visible = entry.under.visible = false; entry.art = null; wake(); return }
+    const c = new THREE.CanvasTexture(art.color), r = new THREE.CanvasTexture(art.relief); c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = r.anisotropy = 8
+    const u = entry.mesh.material.userData.u; u.uColor.value = c; u.uRelief.value = entry.under.material.uniforms.uRelief.value = r
+    const soft = item.finish === 'chenille'; u.uChenille.value = soft ? 1 : 0; u.uPile.value = soft ? tiles.chenille : tiles.thread; u.uCm.value.set(art.w, art.h); u.uVary.value = item.kind === 'image' ? 0 : 1
+    u.uThick.value = (soft ? .0052 : .0026) * (item.backing ? 1.15 : 1) * (item.size > 15 ? 1.15 : 1); entry.mesh.material.sheen = soft ? .4 : .15; entry.mesh.material.roughness = soft ? .9 : .5
+    entry.maps?.forEach(t => t.dispose()); entry.maps = [c, r]; entry.art = { w: art.w, h: art.h, real: art.real }; entry.mesh.visible = entry.under.visible = true; shape(entry)
+  }
+  function update(next) {
+    design = next
+    mats.body.color.set(color(next.body).hex); mats.sleeves.color.set(color(next.sleeves).hex)
+    for (const k of ['hem', 'cuff', 'collar']) mats[k].color.set(color(next.rib).hex)
+    for (const m of Object.values(mats)) m.sheenColor.copy(m.color).lerp(new THREE.Color('#fff'), .16)
+    shared.stripe.value.set(color(next.stripe).hex); capMat.color.set(color(next.snaps).hex)
+    const bands = (RIBS.find(r => r.id === next.ribStyle) || RIBS[0]).bands; shared.bands.value.forEach((v, i) => v.set(...(bands[i] || [0, 0])))
+    const jobs = []
+    for (const z of ALL_ZONES) {
+      const item = next.items[z.id], empty = !item || ((item.kind === 'text' || item.kind === 'letter') && !item.text?.trim()) || (item.kind === 'image' && !item.src)
+      if (empty) { drop(z.id); continue }
+      let e = patches.get(z.id)
+      if (!e) {
+        e = { id: z.id, token: 0, mesh: new THREE.Mesh(new THREE.BufferGeometry(), patchMaterial()), under: new THREE.Mesh(new THREE.BufferGeometry(), contactMaterial()) }
+        e.mesh.receiveShadow = true; e.mesh.userData.zone = z.id; e.under.renderOrder = 1; e.mesh.visible = e.under.visible = false; scene.add(e.under, e.mesh); patches.set(z.id, e)
+      }
+      const moved = !e.item || e.item.dx !== item.dx || e.item.dy !== item.dy || e.item.rot !== item.rot, k = artKey(item); e.item = item
+      if (k !== e.key) { e.key = k; jobs.push(paint(e)) } else if (moved) shape(e)
+    }
+    wake(); return Promise.all(jobs)
+  }
+  function select(id) { // a short flash shows which patch is now being edited
+    const glow = (i, v) => { const e = patches.get(i); if (e) { e.mesh.material.userData.u.uGlow.value = v; wake() } }
+    if (selected && selected !== id) glow(selected, 0)
+    selected = id; if (id) { glow(id, 1); setTimeout(() => glow(id, 0), 450) }
+  }
+
+  // --- pointer: tap a patch to choose it, drag it to move it -----------------
+  const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let drag = null, press = null
+  const aim = e => { const r = canvas.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(pt, camera) }
+  const hitPatch = () => { const all = [...patches.values()].filter(e => e.mesh.visible).map(e => e.under), h = ray.intersectObjects(all, false)[0]; if (!h) return null
+    const j = ray.intersectObject(jacket, true)[0]; if (j && j.distance < h.distance - .02) return null; return [...patches.values()].find(e => e.under === h.object) }
+  const onDown = e => {
+    if (!e.isPrimary) { if (drag) { drag = null; controls.enabled = true } return }
+    fly = null; aim(e); const p = hitPatch(); press = { x: e.clientX, y: e.clientY, id: p?.id }
+    if (p && p.id === selected) { // only the chosen patch moves; anything else turns the jacket
+      const h = ray.intersectObject(panels[zone(p.id).panel], false)[0]; if (!h) return
+      drag = { e: p, u: h.uv.x - p.item.dx, v: h.uv.y - p.item.dy }; controls.enabled = false; canvas.setPointerCapture(e.pointerId)
+    }
+  }
+  const onDrag = e => {
+    if (!drag) { if (e.pointerType === 'mouse' && !e.buttons) { aim(e); const p = hitPatch(); canvas.style.cursor = p ? (p.id === selected ? 'move' : 'pointer') : 'grab' } return }
+    aim(e); const z = zone(drag.e.id), h = ray.intersectObject(panels[z.panel], false)[0]; if (!h) return
+    drag.e.item = { ...drag.e.item, ...limit(z, h.uv.x - drag.u, h.uv.y - drag.v) }; shape(drag.e)
+  }
+  const onUp = e => {
+    controls.enabled = true
+    const still = press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7
+    if (drag) { const { id, item } = drag.e; drag = null; if (!still) onMove?.(id, { dx: item.dx, dy: item.dy }) }
+    else if (still && press.id) onPick?.(press.id)
+    press = null
+  }
+  canvas.addEventListener('pointerdown', onDown, true); canvas.addEventListener('pointermove', onDrag); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', () => { drag = press = null; controls.enabled = true })
+  canvas.style.touchAction = 'none'; canvas.style.cursor = 'grab'
+
+  // --- empty-position markers, drawn by React and placed here ------------------
+  let dots = []; const v = new THREE.Vector3(), eye = new THREE.Vector3()
+  function pin() {
+    for (const { id, el } of dots) {
+      const s = spotOf(id); v.copy(s.p).addScaledVector(s.n, .006); eye.copy(camera.position).sub(v).normalize(); const facing = eye.dot(s.n); v.project(camera)
+      el.style.transform = `translate(${((v.x + 1) / 2 * width).toFixed(1)}px,${((1 - v.y) / 2 * height).toFixed(1)}px) translate(-50%,-50%)`; const on = facing > .35; el.style.opacity = on ? 1 : 0; el.style.pointerEvents = on ? '' : 'none'; el.tabIndex = on ? 0 : -1
+    }
+  }
+
+  function draw() { lights.rotation.y = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); renderer.render(scene, camera) }
+  function tick(t) {
+    frame = requestAnimationFrame(tick)
+    if (fly) { const k = Math.min(1, (t - fly.start) / fly.ms), e = 1 - (1 - k) ** 3, { from, to } = fly; put({ a: from.a + (to.a - from.a) * e, p: from.p + (to.p - from.p) * e, d: from.d + (to.d - from.d) * e, t: from.t.clone().lerp(to.t, e) }); if (k >= 1) fly = null }
+    else if (controls.update()) wake(250)
+    if (t > until && !fly && !drag) return
+    draw(); pin()
+  }
+  controls.addEventListener('start', () => { fly = null; wake(1200) }); controls.addEventListener('change', () => wake(250))
+  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { fly = null; put(placeAt(VIEWS[current])) } draw(); pin(); wake() }
+  const ro = new ResizeObserver(resize); ro.observe(host); resize(); put(placeAt(VIEWS.hero)); frame = requestAnimationFrame(tick)
+
+  function snapshots(w = 800, h = 760, names = ['front', 'back', 'right', 'left'], background = '#eceae6') {
+    const keep = { ...now(), aspect: camera.aspect, ratio: renderer.getPixelRatio() }; renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); scene.background = new THREE.Color(background)
+    const shots = names.map(n => { put(placeAt(VIEWS[n])); camera.updateMatrixWorld(); draw(); return canvas.toDataURL('image/jpeg', .9) })
+    scene.background = null; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = keep.aspect; camera.updateProjectionMatrix(); put(keep); camera.updateMatrixWorld(); draw(); pin(); return shots
+  }
+  return {
+    update, view, select, sizes: () => Object.fromEntries([...patches].filter(([, e]) => e.art).map(([id, e]) => [id, e.art.real])), snapshots, setDots: d => { dots = d; pin(); wake() }, design: () => design,
+    dispose() { disposed = true; cancelAnimationFrame(frame); ro.disconnect(); controls.dispose(); for (const id of [...patches.keys()]) drop(id); renderer.dispose(); canvas.remove() },
+  }
+}
