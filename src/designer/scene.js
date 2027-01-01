@@ -5,6 +5,7 @@ import modelUrl from './assets/jacket.glb?url'
 import model from './assets/jacket.json'
 import markUrl from './assets/mark.png'
 import { ALL_ZONES, RIBS, ZONES, color, limit, zone } from './catalog'
+import { isFilled } from './order'
 import { Surface } from './surface'
 import { buildPatch, loadImage } from './patchArt'
 import { contactMaterial, jacketMaterial, LAYERS, motion, newPose, patchMaterial, riding, shadowMaterial, tiles } from './materials'
@@ -14,8 +15,8 @@ const VIEWS = { // azimuth°, height, look-at, how much of the scene to fit (m)
   heroRight: [26, .08, [0, 1.135, 0], 1], heroBack: [205, .08, [0, 1.135, 0], 1],
 }
 const linear = hex => new THREE.Color(hex)
-const artKey = i => JSON.stringify([i.kind, i.src?.length, i.src?.slice(-60), i.text, i.font, i.lib, i.main, i.detail, i.backing, i.finish, i.arch, i.cut, i.tolerance, i.inside])
-const lookKey = i => [i.kind, i.src?.length, i.lib, i.kind === 'letter' ? i.text : ''].join()
+const artKey = i => JSON.stringify([i.kind, i.src?.length, i.src?.slice(-60), i.text, i.font, i.lib, i.main, i.detail, i.backing, i.finish, i.arch, i.cut, i.tolerance, i.inside, i.art, i.year])
+const lookKey = i => [i.kind, i.art, i.src?.length, i.lib, i.kind === 'letter' ? i.text : ''].join()
 const PARTS = { hem: 'rib', collar: 'rib', 'cuff+': 'rib', 'cuff-': 'rib', 'sleeve+': 'sleeves', 'sleeve-': 'sleeves' }
 
 function studio() {
@@ -152,8 +153,9 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     if (!art) { entry.mesh.visible = entry.under.visible = false; entry.art = null; wake(); return }
     const c = new THREE.CanvasTexture(art.color), r = new THREE.CanvasTexture(art.relief); c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = r.anisotropy = 8
     const u = entry.mesh.material.userData.u; u.uColor.value = c; u.uRelief.value = entry.under.material.uniforms.uRelief.value = r
-    const soft = item.finish === 'chenille'; u.uChenille.value = soft ? 1 : 0; u.uPile.value = soft ? tiles.chenille : tiles.thread; u.uCm.value.set(art.w, art.h); u.uVary.value = item.kind === 'image' ? 0 : 1
-    u.uThick.value = (soft ? .0052 : .0026) * (item.backing ? 1.15 : 1) * (item.size > 15 ? 1.15 : 1); entry.mesh.material.sheen = soft ? .4 : .15; entry.mesh.material.roughness = soft ? .9 : .5
+    const soft = item.finish === 'chenille'; u.uChenille.value = soft ? 1 : 0; u.uPile.value = soft ? tiles.chenille : tiles.thread; u.uCm.value.set(art.w, art.h); u.uVary.value = item.kind === 'image' || item.kind === 'back' ? 0 : 1
+    u.uThick.value = (soft ? .0052 : .0026) * (item.backing ? 1.15 : 1) * (item.size > 15 ? 1.15 : 1); const photo = item.kind === 'image' || (item.kind === 'back' && item.art !== 'mono') // pictures keep their own colours: less shine over them
+    entry.mesh.material.sheen = photo ? 0 : soft ? .4 : .15; entry.mesh.material.roughness = photo ? .95 : soft ? .9 : .5; entry.mesh.material.specularIntensity = photo ? .15 : 1; entry.mesh.material.envMapIntensity = photo ? .72 : .95
     entry.maps?.forEach(t => t.dispose()); entry.maps = [c, r]; entry.art = { w: art.w, h: art.h, real: art.real }; entry.mesh.visible = entry.under.visible = !(entry.start > performance.now()); shape(entry)
   }
   // opts.show: replace the whole look with the patches landing one after another. opts.from: where the new colour starts.
@@ -175,7 +177,7 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
   function update(next, { show = false, from } = {}) {
     paintCloth(next, from); const jobs = []; let order = 0
     for (const z of ALL_ZONES) {
-      const item = next.items[z.id], empty = !item || ((item.kind === 'text' || item.kind === 'letter') && !item.text?.trim()) || (item.kind === 'image' && !item.src)
+      const item = next.items[z.id], empty = !isFilled(item)
       if (empty || (show && patches.has(z.id))) drop(z.id)
       if (empty) continue
       let e = patches.get(z.id); const fresh = !e
@@ -207,7 +209,7 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
   const inks = i => [color(i.main || 'coral').hex, color(i.backing || i.detail || 'cream').hex, '#e05e5c', '#ffffff']
   function burst({ pose: q, item }) {
     const c = q.uCentre.value, n = q.uAxis.value, ink = inks(item)
-    for (let i = 0; i < 16; i++) toss(c.clone().add(new THREE.Vector3(rand(.03), rand(.03), rand(.03))), n.clone().multiplyScalar(.35 + Math.random() * .4).add(new THREE.Vector3(rand(.4), .25 + Math.random() * .45, rand(.4))), ink[i % ink.length], .9)
+    for (let i = 0; i < 9; i++) toss(c.clone().add(new THREE.Vector3(rand(.03), rand(.03), rand(.03))), n.clone().multiplyScalar(.35 + Math.random() * .4).add(new THREE.Vector3(rand(.4), .25 + Math.random() * .45, rand(.4))), ink[i % ink.length], .9)
   }
   function celebrate() {
     if (calm) return; const ink = ['#e05e5c', '#ffffff', '#202f4d', '#d39a2c', '#8fb6da']

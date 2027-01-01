@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { hasTransparency, isPlainBackground, removeBackground } from '../src/designer/background.js'
-import { LIBRARY, LOOKS, limit, surprise, zone } from '../src/designer/catalog.js'
+import { BACKS, PATCHES, initials } from '../src/designer/backs.js'
+import { LIBRARY, PRESETS, limit, zone } from '../src/designer/catalog.js'
+import { LOOKS, artItem, blank, choose, colours, contrast, finish, palette, restyle, setName } from '../src/designer/dress.js'
 import { memberDesign, membersTable, parseRoute, sizeTotals } from '../src/designer/group.js'
 import { documentStore, memoryDocs } from '../src/designer/store.js'
 import { Surface } from '../src/designer/surface.js'
@@ -86,6 +88,33 @@ test('a preview group keeps entries apart and private', async () => {
 
 test('ready-made patches are valid pictures and every look uses real ones', () => {
   for (const l of LIBRARY) for (const [tag] of l.svg('#111111', '#222222').matchAll(/<\w[^>]*>/g)) { const names = [...tag.matchAll(/\s([\w:-]+)=/g)].map(m => m[1]); assert.equal(new Set(names).size, names.length, l.id + ' ' + tag) }
-  for (const look of LOOKS) for (const [id, i] of Object.entries(look.items)) { assert.ok(zone(id)); if (i.kind === 'library') assert.ok(LIBRARY.some(l => l.id === i.lib), i.lib) }
-  for (let i = 0; i < 40; i++) assert.notEqual(surprise('navy').body, 'navy')
+  for (const look of LOOKS) for (const [id, i] of Object.entries(look.items)) { assert.ok(zone(id)); if (i.kind === 'back' && i.art !== 'mono') assert.ok([...BACKS, ...PATCHES].some(b => b.id === i.art), i.art); if (i.kind === 'library') assert.ok(LIBRARY.some(l => l.id === i.lib), i.lib) }
+})
+
+test('the shop designs exist once each and keep their own colours on every jacket', () => {
+  const all = [...BACKS, ...PATCHES]; assert.equal(new Set(all.map(b => b.id)).size, all.length)
+  for (const b of all) assert.ok(readFileSync(new URL(b.src)).subarray(8, 12).equals(Buffer.from('WEBP')), b.id)
+  for (const p of PRESETS) { const back = restyle({ ...LOOKS[0], ...colours(p) }).items.back; assert.equal(back.art, LOOKS[0].items.back.art); assert.ok(!('main' in back) && !('detail' in back)) }
+})
+
+test('names and automatic patches stay readable on every colour set', () => {
+  for (const p of PRESETS) { const c = palette(p); assert.ok(contrast(c.main, p.body) > 2.6, p.en); assert.ok(contrast(c.onSleeve, p.sleeves) > 2.6, p.en) }
+  assert.equal(artItem('099', 'cream').backing, 'black'); assert.equal(artItem('099', 'black').backing, null); assert.equal(artItem('p-cap', 'black').backing, 'white')
+})
+
+test('choosing another design keeps what the customer placed or removed', () => {
+  const own = { kind: 'image', src: 'x', size: 9, dx: 0, dy: 0, rot: 0 }, d = { ...LOOKS[0], items: { ...LOOKS[0].items, chestL: own }, off: ['sleeveL1'] }; delete d.items.sleeveL1
+  const out = choose(d, { art: '077' }); assert.equal(out.items.back.art, '077'); assert.equal(out.items.chestL, own); assert.ok(!out.items.sleeveL1); assert.equal(out.items.name.text, d.items.name.text)
+})
+
+test('initials follow the name and a sample name is never ordered', () => {
+  assert.equal(initials('Sara Al-Rahbi'), 'SR'); assert.equal(initials('سارة أحمد'), 'سأ'); assert.equal(initials('  '), '')
+  const sample = setName(LOOKS[0], '', 'NAME'); assert.equal(sample.items.name.text, 'NAME'); assert.ok(!finish(sample).items.name)
+  const named = finish(setName(sample, 'Omar Said', 'NAME')); assert.equal(named.items.name.text, 'Omar Said'); assert.equal(named.items.chestL.text, 'OS')
+  const member = memberDesign(sample, { name: true }, { name: 'Noor' }); assert.equal(member.items.name.text, 'Noor'); assert.equal(member.items.chestL.text, 'N')
+  const typed = { ...sample, items: { ...sample.items, chestL: { ...sample.items.chestL, text: 'AB', typed: true } } }; assert.equal(memberDesign(typed, { name: true }, { name: 'Noor' }).items.chestL.text, 'AB')
+})
+
+test('a customer starts without any of the shop designs on the jacket', () => {
+  for (const l of LOOKS) { const d = blank(l, 'NAME'); assert.equal(d.body, l.body); assert.ok(!d.items.back); assert.ok(!Object.values(d.items).some(i => i.kind === 'back' && i.art !== 'mono')); assert.ok(d.items.name.sample) }
 })

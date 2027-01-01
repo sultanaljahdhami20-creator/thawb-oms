@@ -23,13 +23,20 @@ export const RIBS = [
   { id: 'three', ar: 'عريض وخطين', en: 'Wide and two thin', bands: [[.5, .24], [.24, .07], [.76, .07]] },
 ]
 
+// Ready colour sets. accent is the second colour of the lettering.
 export const PRESETS = [
-  { ar: 'كحلي وكريمي', en: 'Navy and cream', body: 'navy', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'cream' },
-  { ar: 'أسود وأبيض', en: 'Black and white', body: 'black', sleeves: 'white', rib: 'black', ribStyle: 'two', stripe: 'white', snaps: 'white' },
-  { ar: 'عنابي وكريمي', en: 'Burgundy and cream', body: 'burgundy', sleeves: 'cream', rib: 'burgundy', ribStyle: 'three', stripe: 'cream', snaps: 'burgundy' },
-  { ar: 'أخضر وكريمي', en: 'Green and cream', body: 'forest', sleeves: 'cream', rib: 'forest', ribStyle: 'one', stripe: 'mustard', snaps: 'cream' },
-  { ar: 'ملكي وأبيض', en: 'Royal and white', body: 'royal', sleeves: 'white', rib: 'royal', ribStyle: 'two', stripe: 'white', snaps: 'white' },
-  { ar: 'أسود كامل', en: 'All black', body: 'black', sleeves: 'black', rib: 'black', ribStyle: 'plain', stripe: 'white', snaps: 'black' },
+  { ar: 'كحلي وكريمي', en: 'Navy and cream', body: 'navy', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'cream', accent: 'coral' },
+  { ar: 'أسود وأبيض', en: 'Black and white', body: 'black', sleeves: 'white', rib: 'black', ribStyle: 'two', stripe: 'white', snaps: 'white', accent: 'red' },
+  { ar: 'عنابي وكريمي', en: 'Burgundy and cream', body: 'burgundy', sleeves: 'cream', rib: 'burgundy', ribStyle: 'three', stripe: 'cream', snaps: 'cream', accent: 'mustard' },
+  { ar: 'أخضر وكريمي', en: 'Green and cream', body: 'forest', sleeves: 'cream', rib: 'forest', ribStyle: 'two', stripe: 'mustard', snaps: 'mustard', accent: 'mustard' },
+  { ar: 'أزرق وأبيض', en: 'Blue and white', body: 'royal', sleeves: 'white', rib: 'royal', ribStyle: 'two', stripe: 'white', snaps: 'white', accent: 'mustard' },
+  { ar: 'أسود كامل', en: 'All black', body: 'black', sleeves: 'black', rib: 'black', ribStyle: 'one', stripe: 'white', snaps: 'black', accent: 'gray' },
+  { ar: 'أحمر وأبيض', en: 'Red and white', body: 'red', sleeves: 'white', rib: 'black', ribStyle: 'two', stripe: 'white', snaps: 'white', accent: 'black' },
+  { ar: 'كريمي وبني', en: 'Cream and brown', body: 'cream', sleeves: 'brown', rib: 'brown', ribStyle: 'two', stripe: 'cream', snaps: 'brown', accent: 'mustard' },
+  { ar: 'سماوي وأبيض', en: 'Sky and white', body: 'sky', sleeves: 'white', rib: 'navy', ribStyle: 'two', stripe: 'white', snaps: 'navy', accent: 'navy' },
+  { ar: 'وردي وأبيض', en: 'Pink and white', body: 'pink', sleeves: 'white', rib: 'burgundy', ribStyle: 'one', stripe: 'white', snaps: 'white', accent: 'burgundy' },
+  { ar: 'بنفسجي وأبيض', en: 'Purple and white', body: 'purple', sleeves: 'white', rib: 'purple', ribStyle: 'two', stripe: 'white', snaps: 'white', accent: 'mustard' },
+  { ar: 'فحمي ورمادي', en: 'Charcoal and gray', body: 'charcoal', sleeves: 'gray', rib: 'charcoal', ribStyle: 'two', stripe: 'gray', snaps: 'charcoal', accent: 'coral' },
 ]
 
 // Positions are centimetres on the flat pattern piece: x from its centre line, y down from the neck / sleeve top.
@@ -90,38 +97,10 @@ SHAPES.find(l => l.id === 'laurel').svg = (a, b) => {
 
 const item = (o) => ({ dx: 0, dy: 0, rot: 0, finish: 'chenille', backing: null, ...o })
 export const LIBRARY = [...STICKERS, ...SHAPES]
-const lib = (id, size, o) => item({ kind: 'library', lib: id, main: 'coral', detail: 'cream', finish: 'embroidery', size, ...o }), x = (id, size, o) => lib('x-' + id, size, { backing: 'cream', ...o })
-const letter = (text, size, main, backing, o) => item({ kind: 'letter', text, font: 'graduate', main, backing, size, ...o })
-const words = (text, main, backing, o) => item({ kind: 'text', text, font: 'graduate', main, backing, arch: 40, size: 34, ...o })
-// The jackets that take turns on the first screen. field: page colour, word: the big lettering behind, view: the side shown.
-export const LOOKS = [
-  { field: '#e05e5c', word: 'SENIORS', view: 'hero', body: 'navy', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'cream', items: {
-    chestL: letter('S', 13, 'cream', 'coral'), chestR: x('tiger', 10), sleeveR1: letter('27', 12, 'coral', 'navy'), sleeveR2: x('rocket', 11, { backing: null }), sleeveR3: x('ball', 9), sleeveL1: x('crescent', 11), sleeveL2: x('flame', 10),
-    back: x('tiger', 21, { dy: -1.5 }), name: words('SENIORS', 'cream', 'coral'), line: words('CLASS OF 2027', 'coral', 'cream', { arch: 0, size: 32 }) } },
-  { field: '#c47d14', word: 'عُمان', view: 'heroBack', body: 'forest', sleeves: 'cream', rib: 'forest', ribStyle: 'three', stripe: 'mustard', snaps: 'mustard', items: {
-    chestL: x('khanjar', 11), chestR: letter('27', 11, 'mustard', 'cream'), sleeveL1: x('palm', 12), sleeveL2: x('karak', 11), sleeveR1: x('palm', 12), sleeveR2: x('karak', 11), sleeveR3: x('crescent', 9),
-    back: x('falcon', 21, { dy: -1.5 }), name: words('عُمان', 'cream', 'mustard', { font: 'block', arch: 20, size: 32 }), line: words('SENIORS 27', 'mustard', 'cream', { arch: 0, size: 28 }) } },
-  { field: '#3574b0', word: 'GAME ON', view: 'heroRight', body: 'black', sleeves: 'white', rib: 'black', ribStyle: 'two', stripe: 'coral', snaps: 'coral', items: {
-    chestL: x('flame', 12), chestR: letter('27', 11, 'coral', 'white'), sleeveL1: x('eight', 11), sleeveL2: x('game', 12), sleeveL3: x('trophy', 9), sleeveR1: x('game', 12), sleeveR2: lib('bolt', 10, { main: 'mustard', detail: 'white', backing: 'black' }),
-    back: x('flame', 21, { dy: -1.5 }), name: words('GAME ON', 'coral', 'white'), line: words('SINCE 2027', 'white', 'coral', { arch: 0, size: 28 }) } },
-  { field: '#202f4d', word: 'دفعة ٢٧', view: 'heroBack', body: 'coral', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'navy', items: {
-    chestL: x('flower', 12), chestR: x('bear', 11), sleeveL1: x('rose', 12), sleeveL2: x('planet', 11), sleeveR1: x('cap', 12), sleeveR2: x('rose', 11), sleeveR3: x('flower', 9),
-    back: x('bear', 21, { dy: -1.5 }), name: words('دفعة ٢٧', 'cream', 'navy', { font: 'block', arch: 30, size: 33 }), line: words('BE DISTINCT', 'navy', 'cream', { arch: 0, size: 30 }) } },
-]
-// Where a customer starts: a finished colourway with every position free.
-export const START = { ...PRESETS[0], items: {} }
 // Uploaded designs land on the first free position in this order.
 export const FILL = ['chestL', 'back', 'sleeveL1', 'sleeveR1', 'chestR', 'sleeveL2', 'sleeveR2', 'sleeveL3', 'sleeveR3']
-export const textStyle = (id, text = '') => item({ kind: 'text', text, font: 'graduate', main: 'cream', backing: id === 'name' ? 'coral' : null, finish: id === 'name' ? 'chenille' : 'embroidery', arch: id === 'name' ? 40 : 0, size: id === 'name' ? 31 : 26 })
 export const blankItem = item
 export const colorName = (id, t) => id ? t(color(id).ar, color(id).en) : t('بدون', 'None')
-// A random jacket whose colours always belong together.
-const PAIRS = [['navy', 'cream', 'coral'], ['black', 'white', 'red'], ['forest', 'cream', 'mustard'], ['burgundy', 'beige', 'cream'], ['royal', 'white', 'mustard'], ['teal', 'cream', 'orange'], ['purple', 'white', 'pink'], ['coral', 'cream', 'navy'], ['mustard', 'navy', 'cream'], ['sky', 'white', 'navy'], ['olive', 'cream', 'orange'], ['charcoal', 'sky', 'white'], ['pink', 'white', 'burgundy'], ['brown', 'beige', 'cream'], ['red', 'black', 'white']]
-export function surprise(now) {
-  const any = l => l[Math.floor(Math.random() * l.length)], [body, sleeves, stripe] = any(PAIRS.filter(p => p[0] !== now))
-  return { body, sleeves, stripe, rib: Math.random() < .75 ? body : stripe === 'white' || stripe === 'cream' ? body : sleeves, ribStyle: any(['one', 'two', 'three']), snaps: any([sleeves, stripe]) }
-}
-
 // Page colour that makes a jacket stand out.
-const GROUND = { navy: '#f5b3aa', royal: '#f7c98b', sky: '#f5b3aa', teal: '#f7cfa0', black: '#f2c45c', charcoal: '#f2c45c', gray: '#f5b3aa', white: '#8fc1e6', cream: '#8fc1e6', beige: '#9ccbe0', burgundy: '#f6cf9b', red: '#9fcdec', coral: '#9fcdec', pink: '#a9d3c4', purple: '#f5cb66', mustard: '#9ccbea', orange: '#a5d2ea', brown: '#f3c98f', forest: '#f6c08f', olive: '#f4c9a0' }
-export const ground = id => GROUND[id] || '#f5b3aa'
+const GROUND = { navy: '#e9cfc4', royal: '#f0dcb4', sky: '#f3e3cf', teal: '#eddcc4', black: '#eddad4', charcoal: '#e8cfc6', gray: '#dfe4ea', white: '#bfd0de', cream: '#c4d2cf', beige: '#c3d2d6', burgundy: '#ecd9bd', red: '#d3dde6', coral: '#d3dfe6', pink: '#dde6dc', purple: '#eedfba', mustard: '#cddbe2', orange: '#d0dfe2', brown: '#e9dac0', forest: '#ecdcbc', olive: '#ecdfc6' }
+export const ground = id => GROUND[id] || '#e9cfc4'

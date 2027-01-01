@@ -1,4 +1,5 @@
 // Rules shared by the organiser's page, the members' page and the order text.
+import { withInitials } from './backs.js'
 import { SIZES, zone } from './catalog.js'
 
 export const DEFAULT_ALLOW = { name: true, patch: null }
@@ -10,7 +11,8 @@ export function memberDesign(design, allow, member) {
   const items = { ...design.items }
   if (allow?.name && member) {
     const text = (member.name || '').trim()
-    if (text && items.name) items.name = { ...items.name, text }; else if (!text) delete items.name
+    if (text && items.name) items.name = { ...items.name, text, sample: false }; else if (!text) delete items.name
+    Object.assign(items, withInitials(items, text))
   }
   if (allow?.patch && zone(allow.patch)) { if (member?.patch) items[allow.patch] = member.patch }
   return { ...design, items }

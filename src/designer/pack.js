@@ -1,14 +1,14 @@
 // The production file: everything the workshop needs for one order, in one ZIP.
-//   1-production.pdf  the jacket from four sides, colours, every patch at true size with its place, and the list of people
+//   1-production.pdf  the jacket from four sides, colours, every patch with its size and place, and the list of people: three pages at most
 //   patches/, names/, own-patches/  each artwork alone on a clear ground, ready to digitise
 //   list.csv, views/
-import { ALL_ZONES, color, zone } from './catalog'
+import { ALL_ZONES, ZONES, color, zone } from './catalog'
 import { isFilled, describeItem, designRows } from './order'
 import { memberDesign, membersTable, sizeTotals } from './group'
 import { flatPatch, loadImage } from './patchArt'
 import { PREVIEW } from './store'
 
-const W = 1654, H = 2339, CM = W / 21, M = 110, FONT = '"Alexandria Variable", Arial', INK = '#202f4d', CORAL = '#e05e5c'
+const W = 1654, H = 2339, M = 110, FONT = '"Alexandria Variable", Arial', INK = '#202f4d', CORAL = '#e05e5c'
 const page = ar => {
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.direction = ar ? 'rtl' : 'ltr'; g.textBaseline = 'alphabetic'
   const X = x => ar ? W - x : x // distance from the reading edge
@@ -38,27 +38,30 @@ export async function buildPack(order, { ar, shots, onStep }) {
     y += 235; const i = order.info, rib = designRows(d, ar)[3][1]
     for (const [k, v] of [[t('الريب', 'Ribbing'), rib], [t('العدد والمقاسات', 'Quantity and sizes'), group ? `${members.length}  (${sizeTotals(members).map(([s, n]) => ltr(`${s} × ${n}`)).join(t('،  ', ',  '))})` : ltr(`${i.size} × ${i.quantity || 1}`)], [t('المسؤول', 'Contact'), [i.organizer, i.phone, i.area].filter(Boolean).join('   ')], [t('ملاحظات', 'Notes'), i.notes]]) if (v) { p.text(k, M, y, 26, 600); p.text(String(v).replace(/\s*\n\s*/g, '، '), M + 300, y, 26, 400, INK, W - 2 * M - 300); y += 46 } }
 
-  // every patch at true size
-  { let p, y = H
+  // every patch on one page, with its size and place; the full-size artwork is in patches/
+  if (parts.length) { const p = page(ar); pages.push(p.c); head(p, t('الباتشات: المقاس والمكان', 'Patches: size and place'), order, pages.length)
+    const cols = parts.length > 6 ? 3 : 2, rows = Math.ceil(parts.length / cols), gap = 26, w = (W - 2 * M - gap * (cols - 1)) / cols, h = Math.min(640, (H - 330) / rows - gap)
     for (const [i, { z, item, art }] of parts.entries()) {
-      const k = Math.min(1, 18.6 / art.w, 15.5 / art.h), h = art.h * k * CM + 330; if (y + h > H - 110) { p = page(ar); pages.push(p.c); head(p, t('الباتشات بالمقاس الحقيقي', 'Patches at true size'), order, pages.length); y = 250 }
-      p.text(`${i + 1}. ${z[ar ? 'ar' : 'en']}`, M, y + 20, 36, 700); p.text(describeItem(item, ar, art.real), M, y + 66, 26, 400, '#56617a')
-      const u = z.at[0] + item.dx, v = Math.round(-(z.at[1] + item.dy) * 10) / 10, side = Math.abs(u) < .3 ? t('على الخط الأوسط', 'on the centre line') : t(`${Math.abs(Math.round(u * 10) / 10)} سم من الخط الأوسط للقطعة`, `${Math.abs(Math.round(u * 10) / 10)} cm from the centre line of the piece`)
-      p.text(t(`المركز: ${side}، و${v} سم تحت أعلى القطعة (مقاس العينة)`, `Centre: ${side}, ${v} cm below the top of the piece (sample size)`), M, y + 106, 26, 400, '#56617a')
-      const w = art.w * k * CM, top = y + 140, x = (W - w) / 2; p.g.fillStyle = color(z.panel.startsWith('sleeve') ? d.sleeves : d.body).hex; p.g.fillRect(x - 30, top, w + 60, art.h * k * CM + 40); p.g.imageSmoothingQuality = 'high'; p.g.drawImage(art.canvas, x, top + 20, w, art.h * k * CM)
-      const by = top + art.h * k * CM + 75; p.g.fillStyle = INK; p.g.fillRect(x, by, 5 * CM * k, 5); p.g.textAlign = 'left'; p.g.direction = 'ltr'; p.g.font = `500 22px ${FONT}`; p.g.fillText(k === 1 ? '5 cm  (1:1)' : `5 cm  (${Math.round(k * 100)}%)`, x + 5 * CM * k + 14, by + 10); p.g.direction = ar ? 'rtl' : 'ltr'
-      y = by + 85; files[`patches/${no(i)}-${z.id}-${art.real.join('x')}cm.png`] = await png(art.canvas)
+      const x = M + i % cols * (w + gap), y = 230 + Math.floor(i / cols) * (h + gap), left = ar ? W - x - w : x, box = h - 156, k = Math.min((w - 40) / art.w, (box - 30) / art.h)
+      p.g.fillStyle = color(z.panel.startsWith('sleeve') ? d.sleeves : d.body).hex; p.g.fillRect(left, y, w, box); p.g.strokeStyle = '#0003'; p.g.strokeRect(left, y, w, box); p.g.imageSmoothingQuality = 'high'; p.g.drawImage(art.canvas, left + (w - art.w * k) / 2, y + (box - art.h * k) / 2, art.w * k, art.h * k)
+      const u = Math.round((z.at[0] + item.dx) * 10) / 10, v = Math.round(-(z.at[1] + item.dy) * 10) / 10, side = Math.abs(u) < .3 ? t('على خط الوسط', 'on the centre line') : t(`${Math.abs(u)} سم من خط الوسط`, `${Math.abs(u)} cm from the centre line`), turn = item.rot ? t(`، ميلان ${item.rot}°`, `, turned ${item.rot}°`) : ''
+      p.text(`${i + 1}. ${z[ar ? 'ar' : 'en']}`, x, y + box + 40, 30, 700, INK, w * .6); p.g.font = `700 30px ${FONT}`; p.g.fillStyle = CORAL; p.g.textAlign = ar ? 'left' : 'right'; p.g.fillText(ltr(`${art.real[0]} × ${art.real[1]}`) + t(' سم', ' cm'), ar ? left : left + w, y + box + 40)
+      p.text(describeItem(item, ar), x, y + box + 78, 23, 400, '#56617a', w); p.text(t(`${side}، ${v} سم تحت أعلى القطعة${turn}`, `${side}, ${v} cm below the top${turn}`), x, y + box + 112, 23, 400, '#56617a', w)
+      files[`patches/${no(i)}-${z.id}-${art.real.join('x')}cm.png`] = await png(art.canvas)
       if (item.kind === 'image') files[`patches/originals/${no(i)}-${z.id}.${/^data:image\/(\w+)/.exec(item.src)?.[1] || 'png'}`] = bytes(item.src)
     } }
 
-  // the people
+  // everyone on one page: bigger groups get smaller rows and more columns; list.csv has the full list
   if (group && members.length) {
-    for (let a = 0; a < members.length; a += 30) { const p = page(ar); pages.push(p.c); head(p, t('الأسماء والمقاسات', 'Names and sizes'), order, pages.length)
-      const cols = [[0, 60], [70, 430], [520, 400], [940, 110], [1070, 364]], titles = [t('#', '#'), t('الشخص', 'Person'), t('الاسم على الظهر', 'Back name'), t('المقاس', 'Size'), t('ملاحظات', 'Notes')]; titles.forEach((s, i) => p.text(s, M + cols[i][0], 265, 26, 700, INK, cols[i][1]))
-      members.slice(a, a + 30).forEach((m, r) => { const y = 325 + r * 62; if (r % 2 === 0) { p.g.fillStyle = '#f4f4f4'; p.g.fillRect(M - 20, y - 42, W - 2 * M + 40, 62) } [a + r + 1, m.person, m.name, m.size, m.notes].forEach((v, i) => v && p.text(String(v), M + cols[i][0], y, 27, i === 3 || i === 2 ? 650 : 400, INK, cols[i][1])) }) }
-    const allow = order.info.allow || {}
+    const n = members.length, cols = Math.min(6, Math.ceil(n / 48)), per = Math.ceil(n / cols), gap = 30, w = (W - 2 * M - gap * (cols - 1)) / cols, rh = Math.min(62, (H - 400) / per), size = Math.min(27, rh * .5, 15 + w / 60), p = page(ar); pages.push(p.c); head(p, t('الأسماء والمقاسات', 'Names and sizes'), order, pages.length)
+    const at = [0, .07, .42, .76, .88].map(k => k * w), room = [.06, .34, .33, .11, .12].map(k => k * w), one = cols === 1, heads = ['#', t('الشخص', 'Person'), one ? t('الاسم على الظهر', 'Back name') : t('الاسم', 'Name'), t('المقاس', 'Size'), one ? t('ملاحظة', 'Note') : '']
+    for (let c = 0; c < cols; c++) { const x = M + c * (w + gap); heads.forEach((s, i) => p.text(s, x + at[i], 265, size, 700, INK, room[i]))
+      members.slice(c * per, (c + 1) * per).forEach((m, r) => { const y = 290 + r * rh; if (r % 2 === 0) { p.g.fillStyle = '#f4f4f4'; p.g.fillRect(ar ? W - x - w : x, y, w, rh) } [c * per + r + 1, m.person, m.name, m.size, one ? m.notes : m.notes && '*'].forEach((v, i) => v && p.text(String(v), x + at[i], y + rh * .68, size, i === 3 || i === 2 ? 650 : 400, INK, room[i])) }) }
+    if (!one && members.some(m => m.notes)) p.text(t('* له ملاحظة في ملف list.csv', '* has a note in list.csv'), M, H - 90, 22, 400, '#56617a')
+    const allow = order.info.allow || {}, made = new Map() // many people share the same initials
     for (const [i, m] of members.entries()) { const own = memberDesign(d, allow, m).items
-      if (allow.name && own.name && m.name) { const a = await flatPatch(own.name); if (a) files[`names/${no(i)}-${safe(m.name)}-${m.size}.png`] = await png(a.canvas) }
+      if (allow.name && own.name && m.name) { const a = await flatPatch(own.name); if (a) files[`names/${no(i)}-${safe(m.name)}-${m.size}.png`] = await png(a.canvas)
+        for (const z of ZONES) if (own[z.id]?.art === 'mono' && !own[z.id].typed) { const key = z.id + own[z.id].text; if (!made.has(key)) { const q = await flatPatch(own[z.id]); made.set(key, q && await png(q.canvas)) } if (made.get(key)) files[`names/${no(i)}-${safe(m.name)}-${z.id}-${safe(own[z.id].text)}.png`] = made.get(key) } }
       if (allow.patch && m.patch) { const a = await flatPatch(m.patch); if (a) files[`own-patches/${no(i)}-${safe(m.person)}-${zone(allow.patch).id}.png`] = await png(a.canvas) } tick() }
     files['list.csv'] = new TextEncoder().encode('\ufeff' + membersTable(members, ar, ','))
   }

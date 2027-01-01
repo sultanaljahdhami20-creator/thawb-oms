@@ -2,6 +2,7 @@
 // (red: pile height, green: soft shadow, blue: 1 on stitching, 0 on felt backing).
 import { LIBRARY, FONTS, color } from './catalog'
 import { removeBackground } from './background'
+import { back, drawLetters } from './backs'
 import markUrl from './assets/mark.png'
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) })
@@ -33,6 +34,8 @@ async function drawText({ text, font, main, arch = 0 }, px = 190) {
 let mark
 async function drawSource(item, fine) {
   if (item.kind === 'text' || item.kind === 'letter') return drawText(item, fine ? 460 : 190)
+  if (item.kind === 'back' && item.art === 'mono') return drawLetters(item)
+  if (item.kind === 'back') { const img = await loadImage(back(item.art).src), c = canvas(img.naturalWidth, img.naturalHeight); context(c).drawImage(img, 0, 0); return c }
   if (item.kind === 'image') {
     const img = await loadImage(item.src), c = canvas(img.naturalWidth, img.naturalHeight), g = context(c); g.drawImage(img, 0, 0)
     if (item.cut !== false) g.putImageData(new ImageData(removeBackground(g.getImageData(0, 0, c.width, c.height), item.tolerance ?? 16, item.inside !== false), c.width, c.height), 0, 0)
@@ -71,8 +74,8 @@ export async function buildPatch(item, max = 0) {
   if (x1 < x0) return null
   const sw = x1 - x0 + 1, sh = y1 - y0 + 1, wide = item.kind === 'text', sizePx = wide ? sw : Math.max(sw, sh)
   // Short names would fill the whole back if stretched to full width, so letter height is capped too.
-  const room = (item.arch ? 12 : 7) * sw / sh, size = wide && room < 30 ? item.size * room / 30 : item.size
-  const res = max || Math.min(wide ? 1000 : 560, Math.max(260, size * 34)), k = res / sizePx, cm = size / res // cm per pixel
+  const room = (item.arch ? 12 : 5) * sw / sh, size = wide && room < 30 ? item.size * room / 30 : item.size
+  const res = max || Math.min(item.kind === 'back' ? 1150 : wide ? 1000 : 560, Math.max(260, size * 38)), k = res / sizePx, cm = size / res // cm per pixel
   const edge = item.backing ? Math.max(3, (item.size > 15 ? .62 : .42) / cm) : 0, pad = Math.ceil(edge + .55 / cm)
   const W = Math.round(sw * k + pad * 2), H = Math.round(sh * k + pad * 2)
   const art = canvas(W, H), a = context(art); a.imageSmoothingQuality = 'high'; a.drawImage(src, x0, y0, sw, sh, pad, pad, sw * k, sh * k)

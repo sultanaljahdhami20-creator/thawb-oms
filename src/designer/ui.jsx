@@ -1,14 +1,14 @@
 import { Minus, Plus } from 'lucide-react'
 import { COLORS, colorName } from './catalog'
 
-export function Swatches({ value, onChange, t, none }) {
-  return <div className="swatches">
+export function Swatches({ value, onChange, t, none, named }) {
+  return <div className={named ? 'swatches named' : 'swatches'}>
     {none && <button type="button" className="none" aria-pressed={!value} aria-label={none} title={none} onClick={() => onChange(null)}/>}
-    {COLORS.map(c => <button type="button" key={c.id} style={{ '--c': c.hex }} aria-pressed={c.id === value} aria-label={t(c.ar, c.en)} title={t(c.ar, c.en)} onClick={() => onChange(c.id)}/>)}
+    {COLORS.map(c => <button type="button" key={c.id} style={{ '--c': c.hex }} aria-pressed={c.id === value} aria-label={t(c.ar, c.en)} title={t(c.ar, c.en)} onClick={() => onChange(c.id)}>{named && t(c.ar, c.en)}</button>)}
   </div>
 }
 export const Label = ({ children, value }) => <p className="label">{children}{value && <b>{value}</b>}</p>
-export function ColorField({ label, value, onChange, t, none }) { return <div className="block"><Label value={colorName(value, t)}>{label}</Label><Swatches {...{ value, onChange, t }} none={none && t('بدون', 'None')}/></div> }
+export function ColorField({ label, value, onChange, t, none, named }) { return <div className="block"><Label value={colorName(value, t)}>{label}</Label><Swatches {...{ value, onChange, t, named }} none={none && t('بدون', 'None')}/></div> }
 
 // One scrolling row of options; the chosen one is filled.
 export function Chips({ label, options, value, onChange, wrap }) {

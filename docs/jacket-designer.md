@@ -7,14 +7,17 @@ Customer page, separate from the team's order system (`index.html`). `npm run de
 - Uploads (pictures, SVG, PDF) are read and their background removed in the browser (`files.js`, `background.js`).
 
 - Customers can also crop an uploaded picture (`Cropper.jsx`): a box, a circle or a free cut.
-- Ready-made full-colour patches: `stickers.js`. The jackets shown on the first screen: `LOOKS` in `catalog.js`.
+- The shop's own back designs and patches: pictures in `assets/designs/`, listed with their names and file numbers in `backs.js`. They are never recoloured or redrawn; only the customer's name changes. To use a sharper picture, replace `<id>.webp` (transparent ground). On cloth too close to their own colours they get a plain edge around them.
+- Those designs only dress the example jackets for now. `PICKER = true` in `backs.js` lets customers choose from them.
+- How a jacket is put together from a design, colours and a name, and the jackets on the first screen (`LOOKS`): `dress.js`.
+- `stickers.js` holds older drawn patches; they are no longer offered but saved orders still use them.
 - Movement (cloth sway, patches landing, turning) is in `materials.js` and `scene.js`. It is off for visitors who ask their device for reduced motion, and slow phones get a still jacket.
 
 ## The production file
 
 The private order page has a button that builds a ZIP in the browser (`pack.js`):
 
-- `1-production.pdf`: the four views with colours and sizes, every patch at true size with its position in cm, and the list of names. Print at 100%, without "fit to page". Patches larger than the sheet are scaled down and marked with the scale.
+- `1-production.pdf`: three pages at most. The four views with colours and sizes; every patch with its size in cm and its position; for groups, the names and sizes (smaller rows and more columns as the group grows). The patches are shrunk to fit: the sizes written beside them are the real ones.
 - `patches/`: each patch as a transparent PNG; `patches/originals/`: the customer's own uploads.
 - `names/`: one PNG per person; `own-patches/`: patches people added themselves.
 - `list.csv`: names, sizes and phone numbers for Excel.
