@@ -6,6 +6,21 @@ Customer page, separate from the team's order system (`index.html`). `npm run de
 - Patches are placed in centimetres on the flat pattern piece (`surface.js`), so sizes in the order text are real.
 - Uploads (pictures, SVG, PDF) are read and their background removed in the browser (`files.js`, `background.js`).
 
+- Customers can also crop an uploaded picture (`Cropper.jsx`): a box, a circle or a free cut.
+- Ready-made full-colour patches: `stickers.js`. The jackets shown on the first screen: `LOOKS` in `catalog.js`.
+- Movement (cloth sway, patches landing, turning) is in `materials.js` and `scene.js`. It is off for visitors who ask their device for reduced motion, and slow phones get a still jacket.
+
+## The production file
+
+The private order page has a button that builds a ZIP in the browser (`pack.js`):
+
+- `1-production.pdf`: the four views with colours and sizes, every patch at true size with its position in cm, and the list of names. Print at 100%, without "fit to page". Patches larger than the sheet are scaled down and marked with the scale.
+- `patches/`: each patch as a transparent PNG; `patches/originals/`: the customer's own uploads.
+- `names/`: one PNG per person; `own-patches/`: patches people added themselves.
+- `list.csv`: names, sizes and phone numbers for Excel.
+
+The artwork is PNG, not a stitch file: the embroidery shop still digitises it (DST, EMB...).
+
 ## Single and group orders
 
 Saving creates a record with a public code and a secret key:

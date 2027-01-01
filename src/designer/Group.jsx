@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Download, ImageUp, Lock, LockOpen, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, Copy, FileArchive, ImageDown, ImageUp, Lock, LockOpen, Pause, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react'
 import { blankItem, zone } from './catalog'
 import { ACCEPT, readDesign } from './files'
 import { isClosed, memberDesign, membersTable, problem, randomId, sizeTotals } from './group'
 import { asText, designRows, saveLink, savedLinks, wa } from './order'
-import { PREVIEW, getStore, pageUrl } from './store'
+import { buildCard, buildPack, fileName, saveFile } from './pack'
+import { getStore, pageUrl } from './store'
 import { SizePicker } from './tools'
 import { Field, Label, UploadButton } from './ui'
 
@@ -51,11 +52,18 @@ export function JoinPanel({ code, t, ar, show, look }) {
 }
 
 // --- the organiser, and the shop, open the private link ----------------------------
-export function ManagePanel({ code, secret, t, ar, show, look, edit, sizes }) {
-  const [order, setOrder] = useState(null), [error, setError] = useState(''), [open, setOpen] = useState(null), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(null)
+export function ManagePanel({ code, secret, t, ar, show, look, edit, sizes, scene }) {
+  const [order, setOrder] = useState(null), [error, setError] = useState(''), [open, setOpen] = useState(null), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(null), [play, setPlay] = useState(false), [making, setMaking] = useState(null)
   const load = async () => { setBusy(true); try { const o = await (await getStore()).manage(code, secret); setOrder(o); setError('') } catch (e) { setError(e.code || 'offline') } setBusy(false) }
   useEffect(() => { let on = true; const go = () => getStore().then(s => s.manage(code, secret)).then(o => { if (on) { setOrder(o); setError('') } }).catch(e => on && setError(e.code || 'offline')); go(); const k = setInterval(() => document.hidden || go(), 25000); return () => { on = false; clearInterval(k) } }, [code, secret])
   const member = order?.members.find(m => m.id === open); useEffect(() => { if (order) show(member ? memberDesign(order.design, order.info.allow, member) : order.design) }, [order, member, show])
+  // The fashion show: one turn per person, the name changing while the back is out of sight.
+  const ids = order?.members.map(m => m.id).join()
+  useEffect(() => {
+    if (!play || !ids) return; const list = ids.split(','); let i = 0, k
+    const next = () => { scene()?.whirl('back'); const id = list[i++ % list.length]; k = setTimeout(() => setOpen(id), 650) }
+    next(); const every = setInterval(next, 3000); return () => { clearInterval(every); clearTimeout(k) }
+  }, [play, ids, scene])
   if (!order) return error ? <p className="error" role="alert">{problem({ code: error }, t)}</p> : <p className="tip" role="status">{t('نفتح الطلب…', 'Opening the order…')}</p>
   const act = async (name, ...a) => { setBusy(true); try { await (await getStore())[name](code, secret, ...a); await load() } catch (e) { setError(e.code || 'offline') } setBusy(false) }
   const group = order.kind === 'group', closed = isClosed(order), share = `${pageUrl()}#g-${code}`, manage = `${pageUrl()}#m-${code}-${secret}`, i = order.info, n = order.members.length, totals = sizeTotals(order.members)
@@ -63,16 +71,23 @@ export function ManagePanel({ code, secret, t, ar, show, look, edit, sizes }) {
   const count = group ? [[t('العدد', 'Jackets'), String(n)], [t('المقاسات', 'Sizes'), totals.map(([s, c]) => `${s}×${c}`).join(ar ? '، ' : ', ')]] : [[t('المقاس', 'Size'), i.size], [t('العدد', 'Quantity'), String(i.quantity || 1)]]
   const message = asText(group ? t('طلب جماعي، سينيور جاكيت', 'Group order, senior jackets') : t('طلب سينيور جاكيت', 'Senior jacket order'), [...rows, ...count, ...designRows(order.design, ar, sizes), [t('كل التفاصيل والصور', 'All details and pictures'), manage]])
   const invite = t(`${order.title}: اكتب اسمك ومقاسك وشوف جاكيتك هنا\n${share}`, `${order.title}: add your name and size and see your jacket here\n${share}`)
-  function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + membersTable(order.members, ar, ',')], { type: 'text/csv' })); a.download = order.title + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
+  async function make(kind) {
+    setPlay(false); setOpen(null); setMaking(kind === 'pack' ? 0 : null); setError(''); setBusy(true)
+    try {
+      await scene().update(order.design)
+      if (kind === 'pack') await saveFile(fileName(order.title, 'zip'), await buildPack(order, { ar, shots: scene().snapshots(['front', 'back', 'right', 'left'], 900, 1000, '#f1f2f4'), onStep: setMaking }))
+      else await saveFile(fileName(order.title, 'png'), await buildCard(order, { ar, shots: scene().snapshots(['hero', 'heroBack'], 1080, 1200, null, 'image/png') }))
+    } catch (e) { if (e?.code !== 'declined') { console.error(e); setError('file') } } setMaking(null); setBusy(false)
+  }
   return <>
     <div className="intro"><h1>{order.title}</h1>{!group && <p>{t('طلبك محفوظ. أرسله لنا عشان نأكده معك.', 'Your order is saved. Send it to us so we can confirm it with you.')}</p>}</div>
     {group && <section className="share"><h2>{closed ? t('التسجيل مقفل', 'Sign-up is closed') : t('أرسل الرابط لمجموعتك', 'Send this link to your group')}</h2>
       {!closed && <><input id="share-link" readOnly dir="ltr" value={share} aria-label={t('رابط المجموعة', 'Group link')} onFocus={e => e.target.select()}/><div className="pair"><a className="primary" href={wa(invite, '')} target="_blank" rel="noreferrer">{t('أرسله واتساب', 'Share on WhatsApp')}</a><CopyButton text={share} t={t}>{t('انسخ الرابط', 'Copy link')}</CopyButton></div></>}</section>}
     {group && <section><div className="head"><h2>{t('سجّلوا', 'Signed up')} <b>{n}</b></h2><button type="button" className="icon" aria-label={t('حدّث القائمة', 'Refresh list')} title={t('حدّث القائمة', 'Refresh list')} disabled={busy} onClick={load}><RefreshCw/></button></div>
-      {n ? <><div className="totals">{totals.map(([s, c]) => <span key={s}><b>{c}</b>{s}</span>)}</div>
-        <ul className="members">{order.members.map(m => <li key={m.id} data-open={open === m.id}><button type="button" aria-expanded={open === m.id} onClick={() => { const next = open === m.id ? null : m.id; setOpen(next); setConfirm(null); if (next) look('back') }}><span><strong>{m.person}</strong><small dir="auto">{m.name}</small></span><b>{m.size}</b></button>
+      {n ? <><button type="button" className="show" aria-pressed={play} onClick={() => setPlay(!play)}>{play ? <Pause/> : <Play/>}{play ? t('وقّف العرض', 'Stop') : t('شوف جاكيتات الكل', 'See everyone’s jackets')}</button><div className="totals">{totals.map(([s, c]) => <span key={s}><b>{c}</b>{s}</span>)}</div>
+        <ul className="members">{order.members.map(m => <li key={m.id} data-open={open === m.id}><button type="button" aria-expanded={open === m.id} onClick={() => { const next = open === m.id ? null : m.id; setPlay(false); setOpen(next); setConfirm(null); if (next) look('back') }}><span><strong>{m.person}</strong><small dir="auto">{m.name}</small></span><b>{m.size}</b></button>
           {open === m.id && <div><p><bdi dir="ltr">{m.phone}</bdi>{m.notes && <><br/>{m.notes}</>}</p>{confirm === m.id ? <div className="row"><span>{t('نحذفه من القائمة؟', 'Remove from the list?')}</span><button type="button" className="quiet danger" disabled={busy} onClick={() => act('remove', m.id)}>{t('نعم، احذف', 'Yes, remove')}</button><button type="button" className="quiet" onClick={() => setConfirm(null)}>{t('لا', 'No')}</button></div> : <button type="button" className="quiet danger" onClick={() => setConfirm(m.id)}><Trash2/>{t('احذفه من القائمة', 'Remove from list')}</button>}</div>}</li>)}</ul>
-        <div className="row"><CopyButton className="quiet" text={membersTable(order.members, ar)} t={t}>{t('انسخ القائمة لإكسل', 'Copy list for Excel')}</CopyButton>{!PREVIEW && <button type="button" className="quiet" onClick={download}><Download/>{t('نزّل الملف', 'Download file')}</button>}</div></>
+        <div className="row"><CopyButton className="quiet" text={membersTable(order.members, ar)} t={t}>{t('انسخ القائمة لإكسل', 'Copy list for Excel')}</CopyButton></div></>
         : <p className="tip">{t('ما سجّل أحد إلى الآن. أول ما يكتب أي شخص بياناته يظهر هنا.', 'Nobody has signed up yet. Each person appears here once they fill in their details.')}</p>}</section>}
     <section><h2>{group ? t('لما يكتمل العدد', 'When everyone has signed up') : t('آخر خطوة', 'Last step')}</h2>
       <a className="primary" href={wa(message)} target="_blank" rel="noreferrer">{t('أرسل الطلب لثوب على واتساب', 'Send the order to THAWB on WhatsApp')}</a>
@@ -80,7 +95,10 @@ export function ManagePanel({ code, secret, t, ar, show, look, edit, sizes }) {
         <button type="button" className="quiet" onClick={() => edit(order)}><Pencil/>{t('عدّل التصميم', 'Edit design')}</button>
         <CopyButton className="quiet" text={manage} t={t}>{group ? t('انسخ رابط الإدارة', 'Copy organiser link') : t('انسخ رابط الطلب', 'Copy order link')}</CopyButton></div>
       {group && <p className="tip">{t('رابط الإدارة خاص فيك، فيه أرقام الكل. لا ترسله للمجموعة.', 'The organiser link is private and shows everyone’s numbers. Do not send it to the group.')}</p>}</section>
-    {error && <p className="error" role="alert">{problem({ code: error }, t)}</p>}
+    <section className="maker"><h2>{t('ملف التصنيع', 'Production file')}</h2><p>{group ? t('للمشغل: كل باتش بمقاسه الحقيقي ومكانه وألوانه، وقائمة الأسماء والمقاسات، وكل اسم صورة جاهزة للتطريز.', 'For the workshop: every patch at true size with its place and colours, the names and sizes, and each name as artwork.') : t('للمشغل: كل باتش بمقاسه الحقيقي ومكانه وألوانه.', 'For the workshop: every patch at true size with its place and colours.')}</p>
+      <button type="button" className="secondary" id="pack" disabled={busy} style={{ '--p': (making || 0) * 100 + '%' }} data-making={making !== null || undefined} onClick={() => make('pack')}><FileArchive/>{making !== null ? t('نجهّز الملف…', 'Preparing the file…') : t('نزّل ملف التصنيع', 'Download production file')}</button>
+      <button type="button" className="quiet" id="card" disabled={busy} onClick={() => make('card')}><ImageDown/>{t('نزّل صورة الجاكيت للمشاركة', 'Download a picture to share')}</button></section>
+    {error && <p className="error" role="alert">{error === 'file' ? t('ما قدرنا نجهّز الملف على هذا الجهاز. جرّب من كمبيوتر.', 'The file could not be made on this device. Try a computer.') : problem({ code: error }, t)}</p>}
     <details><summary>{t('تفاصيل التصميم', 'Design details')}</summary><dl>{[...rows, ...designRows(order.design, ar, sizes)].map(([k, v], x) => <div key={k + x}><dt>{k}</dt><dd><bdi>{v}</bdi></dd></div>)}</dl>
       {i.files?.length > 0 && <div className="files large">{i.files.map((f, x) => <figure key={x}><img src={f.src} alt={f.name}/></figure>)}</div>}</details>
   </>

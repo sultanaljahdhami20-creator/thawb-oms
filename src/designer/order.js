@@ -8,7 +8,7 @@ export function describeItem(item, ar, real) {
   const what = item.kind === 'image' ? (item.name || (ar ? 'صورة العميل' : 'Customer image')) : item.kind === 'library' ? (item.lib === 'mark' ? (ar ? 'شعار ثوب' : 'THAWB mark') : pick(LIBRARY, item.lib, ar)) : `"${item.text.trim()}"`
   const bits = [what, FINISHES.find(f => f[0] === item.finish)[ar ? 1 : 2]]
   if (item.kind === 'text' || item.kind === 'letter') bits.push((ar ? 'خط ' : '') + pick(FONTS, item.font, ar) + (ar ? '' : ' font'))
-  if (item.kind !== 'image') bits.push(color(item.main)[ar ? 'ar' : 'en'] + (item.kind === 'library' && item.lib !== 'mark' ? ' + ' + color(item.detail)[ar ? 'ar' : 'en'] : ''))
+  if (item.kind !== 'image' && !LIBRARY.find(l => l.id === item.lib)?.own) bits.push(color(item.main)[ar ? 'ar' : 'en'] + (item.kind === 'library' && item.lib !== 'mark' ? ' + ' + color(item.detail)[ar ? 'ar' : 'en'] : ''))
   if (item.backing) bits.push((ar ? 'حافة ' : 'border ') + color(item.backing)[ar ? 'ar' : 'en'])
   if (real) bits.push(`${real[0]} × ${real[1]} ${ar ? 'سم' : 'cm'}`)
   if (item.rot) bits.push((ar ? 'ميلان ' : 'rotated ') + item.rot + '°')

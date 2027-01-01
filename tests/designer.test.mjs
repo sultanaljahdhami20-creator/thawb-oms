@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { hasTransparency, isPlainBackground, removeBackground } from '../src/designer/background.js'
-import { limit, zone } from '../src/designer/catalog.js'
+import { LIBRARY, LOOKS, limit, surprise, zone } from '../src/designer/catalog.js'
 import { memberDesign, membersTable, parseRoute, sizeTotals } from '../src/designer/group.js'
 import { documentStore, memoryDocs } from '../src/designer/store.js'
 import { Surface } from '../src/designer/surface.js'
@@ -82,4 +82,10 @@ test('a preview group keeps entries apart and private', async () => {
   await assert.rejects(s.join('group12345', 'member0001', 'b'.repeat(28), { person: 'X', size: 'L' }), { code: 'denied' }); await assert.rejects(s.manage('group12345', a), { code: 'not_found' })
   await s.update('group12345', key, { closed: true }); await assert.rejects(s.join('group12345', 'member0002', a, { person: 'Late', size: 'L' }), { code: 'closed' })
   const all = await s.manage('group12345', key); assert.equal(all.members[0].person, 'One'); assert.ok(!('key' in all) && !('key' in all.members[0]))
+})
+
+test('ready-made patches are valid pictures and every look uses real ones', () => {
+  for (const l of LIBRARY) for (const [tag] of l.svg('#111111', '#222222').matchAll(/<\w[^>]*>/g)) { const names = [...tag.matchAll(/\s([\w:-]+)=/g)].map(m => m[1]); assert.equal(new Set(names).size, names.length, l.id + ' ' + tag) }
+  for (const look of LOOKS) for (const [id, i] of Object.entries(look.items)) { assert.ok(zone(id)); if (i.kind === 'library') assert.ok(LIBRARY.some(l => l.id === i.lib), i.lib) }
+  for (let i = 0; i < 40; i++) assert.notEqual(surprise('navy').body, 'navy')
 })

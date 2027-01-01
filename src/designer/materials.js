@@ -33,20 +33,53 @@ vec3 bumpNormal(vec3 pos, vec3 n, float h, float hx, float hy) {
   float det = dot(sx, r1);
   return normalize(abs(det) * n - sign(det) * ((hx - h) * r1 + (hy - h) * r2));
 }`
+// Movement shared by the cloth, the patches on it, the snaps and the shadow, so they never come apart.
+// Everything is a function of the resting position: shoulders hold still, hem and cuffs move most.
+export const motion = { uTime: { value: 0 }, uWind: { value: 1 }, uTwist: { value: 0 }, uFlare: { value: 0 }, uJolt: { value: 0 }, uJoltAt: { value: new THREE.Vector3() } }
+const SWAY = /* glsl */`
+uniform float uTime, uWind, uTwist, uFlare, uJolt; uniform vec3 uJoltAt;
+float hang(vec3 p) { return 1. - smoothstep(.8, 1.42, p.y); }
+float arm(vec3 p) { return smoothstep(.17, .33, abs(p.x)); }
+vec3 turn(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, c * v.z - s * v.x); }
+float twist(vec3 p) { float h = hang(p); return uTwist * h * (.55 + .75 * arm(p)); }
+vec3 sway(vec3 p) {
+  float h = hang(p), a = arm(p) * h, side = sign(p.x), t = uTime; vec3 q = p;
+  q.z += uWind * (a * .017 * sin(t * 1.5 + side * .8) + (1. - arm(p)) * h * .005 * sin(t * 1.1));
+  q.x += uWind * (a * .008 * sin(t * 1.15 + side) + h * .004 * sin(t * .8)) + side * a * uFlare;
+  q.y += a * uFlare * .45;
+  q.z *= 1. + uWind * .018 * sin(t * 1.3) * (1. - arm(p));
+  vec3 d = p - uJoltAt; q -= normalize(vec3(p.x, .02, p.z + .0001)) * uJolt * .02 * exp(-dot(d, d) / .014);
+  return turn(q, twist(p));
+}`
+const move = (s, before = '') => {
+  Object.assign(s.uniforms, motion)
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY)
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = turn(objectNormal, twist(position));')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${before}\n transformed = sway(transformed);`)
+}
+export function shadowMaterial() { const m = new THREE.MeshDepthMaterial(); m.customProgramCacheKey = () => 'sway-depth'; m.onBeforeCompile = s => move(s); return m }
+// Instances are placed first, then moved with the cloth under them.
+export function riding(m) {
+  m.customProgramCacheKey = () => 'riding'
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, motion); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(sway((instanceMatrix * vec4(transformed, 1.)).xyz), 1.); gl_Position = projectionMatrix * mvPosition;') }
+  return m
+}
+
 const patch = (shader, where, code) => { shader.fragmentShader = shader.fragmentShader.replace(where, code) }
 
 // kind: 'cloth' (pattern pieces) or 'rib' (knitted bands with optional stripes)
 export function jacketMaterial(kind, shared, { height = 6, ribs = 1 } = {}) {
-  const u = { uCotton: { value: tiles.cotton }, uLining: shared.lining, uStripe: shared.stripe, uBands: shared.bands, uHeight: { value: height }, uRibs: { value: ribs } }
-  const m = new THREE.MeshPhysicalMaterial({ roughness: .93, metalness: 0, sheen: kind === 'cloth' ? .55 : .3, sheenRoughness: .55, side: THREE.DoubleSide, envMapIntensity: .9 })
+  const u = { uCotton: { value: tiles.cotton }, uLining: shared.lining, uStripe: shared.stripe, uBands: shared.bands, uHeight: { value: height }, uRibs: { value: ribs }, uOld: { value: new THREE.Color() }, uStripeOld: shared.stripeOld, uFront: shared.front, uFrom: shared.from }
+  const m = new THREE.MeshPhysicalMaterial({ roughness: .93, metalness: 0, sheen: kind === 'cloth' ? .55 : .3, sheenRoughness: .55, side: THREE.DoubleSide, envMapIntensity: .9 }); m.userData.u = u
   m.customProgramCacheKey = () => 'jacket-' + kind
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec2 _seam; attribute float _ao; varying vec2 vCm, vSeam; varying float vAo;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vCm = uv; vSeam = _seam; vAo = _ao;')
+      attribute vec2 _seam; attribute float _ao; varying vec2 vCm, vSeam; varying float vAo; varying vec3 vRest;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vCm = uv; vSeam = _seam; vAo = _ao; vRest = position;')
+    move(s)
     patch(s, '#include <common>', `#include <common>
-      varying vec2 vCm, vSeam; varying float vAo; uniform sampler2D uCotton; uniform vec3 uLining, uStripe; uniform vec2 uBands[3]; uniform float uHeight, uRibs;
+      varying vec2 vCm, vSeam; varying float vAo; varying vec3 vRest; uniform vec3 uOld, uStripeOld, uFrom; uniform float uFront; uniform sampler2D uCotton; uniform vec3 uLining, uStripe; uniform vec2 uBands[3]; uniform float uHeight, uRibs;
       ${BUMP}
       float aa(float w, float pitch) { return 1. - smoothstep(.25, .7, w / pitch); }
       ${kind === 'rib' ? `
@@ -61,8 +94,11 @@ export function jacketMaterial(kind, shared, { height = 6, ribs = 1 } = {}) {
       float w = length(fwidth(vCm)); float groove = mix(.72, smoothstep(-1., .35, cord(vCm)), aa(w, .46));
       float band = 0., yy = vCm.y / uHeight + .004 * cord(vCm) * aa(w, .46);
       for (int i = 0; i < 3; i++) band = max(band, smoothstep(uBands[i].y * .5 + .008, uBands[i].y * .5 - .008, abs(yy - uBands[i].x)) * step(.001, uBands[i].y));
-      diffuseColor.rgb = mix(diffuseColor.rgb, uStripe, band) * mix(.5, 1.06, groove);` : `#include <color_fragment>
+      float ahead = uFront - distance(vRest, uFrom), sw = smoothstep(-.012, .012, ahead);
+      diffuseColor.rgb = mix(mix(uOld, diffuseColor.rgb, sw), mix(uStripeOld, uStripe, sw), band) * mix(.5, 1.06, groove) + .5 * exp(-ahead * ahead / .0009);` : `#include <color_fragment>
       float w = length(fwidth(vCm)), fiber = .6 * texture2D(uCotton, vCm / 8.).r + .4 * texture2D(uCotton, vCm.yx / 3.1).r - .5;
+      float ahead = uFront - distance(vRest, uFrom) + .05 * fiber;
+      diffuseColor.rgb = mix(uOld, diffuseColor.rgb, smoothstep(-.012, .012, ahead)) + .5 * exp(-ahead * ahead / .0009);
       vec3 base = diffuseColor.rgb;
       diffuseColor.rgb *= 1. + .62 * fiber;
       diffuseColor.rgb *= 1. - .45 * exp(-vSeam.x * vSeam.x / .01) * step(-.2, vSeam.x);
@@ -82,14 +118,19 @@ export function jacketMaterial(kind, shared, { height = 6, ribs = 1 } = {}) {
 // A patch is a stack of thin shells. Each shell keeps only the pixels whose pile is that tall,
 // so the relief texture becomes a real raised shape with sides, seen from any angle.
 export const LAYERS = 14
-export function patchMaterial() {
-  const u = { uColor: { value: null }, uRelief: { value: null }, uPile: { value: null }, uCm: { value: new THREE.Vector2(1, 1) }, uThick: { value: .004 }, uChenille: { value: 1 }, uVary: { value: 1 }, uGlow: { value: 0 } }
+// How far a patch is from being sewn on: it drops in along its normal, spinning and shrinking to size.
+export const newPose = () => ({ uCentre: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(0, 0, 1) }, uLift: { value: 0 }, uScale: { value: 1 }, uTurn: { value: 0 } })
+const POSE = 'uniform vec3 uCentre, uAxis; uniform float uLift, uScale, uTurn;'
+const PLACE = 'vec3 rel = (transformed - uCentre) * uScale; rel = rel * cos(uTurn) + cross(uAxis, rel) * sin(uTurn) + uAxis * dot(uAxis, rel) * (1. - cos(uTurn)); transformed = uCentre + rel + uAxis * uLift;'
+export function patchMaterial(pose) {
+  const u = { uColor: { value: null }, uRelief: { value: null }, uPile: { value: null }, uCm: { value: new THREE.Vector2(1, 1) }, uThick: { value: .004 }, uChenille: { value: 1 }, uVary: { value: 1 }, uGlow: { value: 0 }, ...pose }
   const m = new THREE.MeshPhysicalMaterial({ roughness: .8, sheen: .35, sheenRoughness: .5, envMapIntensity: .95 }); m.userData.u = u
   m.customProgramCacheKey = () => 'patch'
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute float layer; varying vec2 vU; varying float vLayer; uniform float uThick;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute float layer; varying vec2 vU; varying float vLayer; uniform float uThick; ' + POSE)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = uv; vLayer = layer; transformed += normal * layer * uThick;')
+    move(s, PLACE)
     patch(s, '#include <common>', `#include <common>
       varying vec2 vU; varying float vLayer; uniform sampler2D uColor, uRelief, uPile; uniform vec2 uCm; uniform float uThick, uChenille, uVary, uGlow;
       ${BUMP}
@@ -114,10 +155,10 @@ export function patchMaterial() {
   return m
 }
 
-export function contactMaterial() {
+export function contactMaterial(pose) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, uniforms: { uRelief: { value: null } },
-    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 vU; uniform sampler2D uRelief; void main() { float a = texture2D(uRelief, vU).g; gl_FragColor = vec4(0., 0., 0., a * a * .5); }',
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, uniforms: { uRelief: { value: null }, ...pose, ...motion },
+    vertexShader: `${SWAY} ${POSE} varying vec2 vU; void main() { vU = uv; vec3 transformed = position; ${PLACE.replace('+ uAxis * uLift', '')} gl_Position = projectionMatrix * modelViewMatrix * vec4(sway(transformed), 1.); }`,
+    fragmentShader: 'varying vec2 vU; uniform sampler2D uRelief; uniform float uLift; void main() { float a = texture2D(uRelief, vU).g; gl_FragColor = vec4(0., 0., 0., a * a * .5 * max(0., 1. - uLift * 6.)); }',
   })
 }

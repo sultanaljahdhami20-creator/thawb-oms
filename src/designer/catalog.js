@@ -1,3 +1,5 @@
+import { STICKERS } from './stickers.js'
+
 // Everything the shop may want to change lives here: colours, sizes, fonts, positions, contact number.
 
 // International format without "+", e.g. 9689XXXXXXX. Empty: WhatsApp asks the customer to choose the chat.
@@ -68,7 +70,7 @@ export const SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']
 
 const svg = (body, w = 100, h = 100) => (a, b) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 6}" height="${h * 6}">${body.replaceAll('A', a).replaceAll('B', b)}</svg>`
 // Ready-made shapes. "A" is the main colour and "B" the detail colour.
-export const LIBRARY = [
+const SHAPES = [
   { id: 'star', ar: 'نجمة', en: 'Star', svg: svg('<path fill="A" d="m50 4 14 29 32 5-23 23 5 33-28-15-28 15 5-33L4 38l32-5z"/><path fill="B" d="m50 24 8 17 18 3-13 13 3 18-16-8-16 8 3-18-13-13 18-3z"/>') },
   { id: 'cap', ar: 'قبعة التخرج', en: 'Graduation cap', svg: svg('<path fill="A" d="M50 16 2 38l48 22 48-22z"/><path fill="A" d="M22 52v19c0 8 14 14 28 14s28-6 28-14V52L50 65z"/><path fill="none" stroke="B" stroke-width="4.5" stroke-linecap="round" d="M50 38l37 10v22"/><circle cx="50" cy="38" r="5" fill="B"/><path fill="B" d="M81 68h12l3 19H78z"/>') },
   { id: 'crown', ar: 'تاج', en: 'Crown', svg: svg('<path fill="A" d="M8 28l20 20 22-34 22 34 20-20-9 47H17z"/><path fill="B" d="M17 80h66v9H17z"/><circle cx="8" cy="25" r="6" fill="B"/><circle cx="92" cy="25" r="6" fill="B"/><circle cx="50" cy="12" r="7" fill="B"/><path fill="B" d="m50 48 8 11-8 11-8-11z"/>') },
@@ -78,7 +80,7 @@ export const LIBRARY = [
   { id: 'smile', ar: 'وجه مبتسم', en: 'Smiley', svg: svg('<circle cx="50" cy="50" r="46" fill="A"/><ellipse cx="35" cy="40" rx="6" ry="10" fill="B"/><ellipse cx="65" cy="40" rx="6" ry="10" fill="B"/><path fill="none" stroke="B" stroke-width="7" stroke-linecap="round" d="M24 60c8 22 44 22 52 0"/>') },
   { id: 'ball', ar: 'كرة', en: 'Football', svg: svg('<circle cx="50" cy="50" r="46" fill="A"/><path fill="B" d="m50 32 17 12-6 20H39l-6-20zM50 4c8 0 16 2 22 6L50 23 28 10c6-4 14-6 22-6zM5 44l17-4 8-24c-14 8-24 18-25 28zm90 0-17-4-8-24c14 8 24 18 25 28zM20 84l6-19-20-8c2 11 6 20 14 27zm60 0-6-19 20-8c-2 11-6 20-14 27zM38 77h24l7 16c-12 5-26 5-38 0z"/>') },
 ]
-LIBRARY.find(l => l.id === 'laurel').svg = (a, b) => {
+SHAPES.find(l => l.id === 'laurel').svg = (a, b) => {
   const leaf = [...Array(6)].map((_, i) => {
     const t = (203 - i * 21) * Math.PI / 180, x = 50 + 38 * Math.cos(t), y = 50 - 38 * Math.sin(t), r = -t * 180 / Math.PI - 90
     return `<ellipse rx="5" ry="11.5" fill="${i % 2 ? b : a}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(r + 28).toFixed(0)}) translate(0 2)"/>`
@@ -87,20 +89,25 @@ LIBRARY.find(l => l.id === 'laurel').svg = (a, b) => {
 }
 
 const item = (o) => ({ dx: 0, dy: 0, rot: 0, finish: 'chenille', backing: null, ...o })
-export const SAMPLE = {
-  body: 'navy', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'cream',
-  items: {
-    chestL: item({ kind: 'letter', text: 'S', font: 'graduate', main: 'cream', backing: 'coral', size: 10 }),
-    chestR: item({ kind: 'library', lib: 'star', main: 'coral', detail: 'cream', finish: 'embroidery', size: 7 }),
-    sleeveL1: item({ kind: 'letter', text: '27', font: 'graduate', main: 'coral', backing: 'navy', size: 11 }),
-    sleeveL2: item({ kind: 'library', lib: 'cap', main: 'navy', detail: 'coral', finish: 'embroidery', size: 10 }),
-    sleeveR1: item({ kind: 'library', lib: 'laurel', main: 'navy', detail: 'coral', finish: 'embroidery', size: 11 }),
-    sleeveR2: item({ kind: 'library', lib: 'bolt', main: 'coral', detail: 'cream', backing: 'navy', size: 8 }),
-    back: item({ kind: 'library', lib: 'crown', main: 'coral', detail: 'cream', backing: 'cream', size: 18 }),
-    name: item({ kind: 'text', text: 'SALIM', font: 'graduate', main: 'cream', backing: 'coral', arch: 40, size: 31 }),
-    line: item({ kind: 'text', text: 'CLASS OF 2027', font: 'graduate', main: 'cream', finish: 'embroidery', arch: 0, size: 26 }),
-  },
-}
+export const LIBRARY = [...STICKERS, ...SHAPES]
+const lib = (id, size, o) => item({ kind: 'library', lib: id, main: 'coral', detail: 'cream', finish: 'embroidery', size, ...o }), x = (id, size, o) => lib('x-' + id, size, { backing: 'cream', ...o })
+const letter = (text, size, main, backing, o) => item({ kind: 'letter', text, font: 'graduate', main, backing, size, ...o })
+const words = (text, main, backing, o) => item({ kind: 'text', text, font: 'graduate', main, backing, arch: 40, size: 34, ...o })
+// The jackets that take turns on the first screen. field: page colour, word: the big lettering behind, view: the side shown.
+export const LOOKS = [
+  { field: '#e05e5c', word: 'SENIORS', view: 'hero', body: 'navy', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'cream', items: {
+    chestL: letter('S', 13, 'cream', 'coral'), chestR: x('tiger', 10), sleeveR1: letter('27', 12, 'coral', 'navy'), sleeveR2: x('rocket', 11, { backing: null }), sleeveR3: x('ball', 9), sleeveL1: x('crescent', 11), sleeveL2: x('flame', 10),
+    back: x('tiger', 21, { dy: -1.5 }), name: words('SENIORS', 'cream', 'coral'), line: words('CLASS OF 2027', 'coral', 'cream', { arch: 0, size: 32 }) } },
+  { field: '#c47d14', word: 'عُمان', view: 'heroBack', body: 'forest', sleeves: 'cream', rib: 'forest', ribStyle: 'three', stripe: 'mustard', snaps: 'mustard', items: {
+    chestL: x('khanjar', 11), chestR: letter('27', 11, 'mustard', 'cream'), sleeveL1: x('palm', 12), sleeveL2: x('karak', 11), sleeveR1: x('palm', 12), sleeveR2: x('karak', 11), sleeveR3: x('crescent', 9),
+    back: x('falcon', 21, { dy: -1.5 }), name: words('عُمان', 'cream', 'mustard', { font: 'block', arch: 20, size: 32 }), line: words('SENIORS 27', 'mustard', 'cream', { arch: 0, size: 28 }) } },
+  { field: '#3574b0', word: 'GAME ON', view: 'heroRight', body: 'black', sleeves: 'white', rib: 'black', ribStyle: 'two', stripe: 'coral', snaps: 'coral', items: {
+    chestL: x('flame', 12), chestR: letter('27', 11, 'coral', 'white'), sleeveL1: x('eight', 11), sleeveL2: x('game', 12), sleeveL3: x('trophy', 9), sleeveR1: x('game', 12), sleeveR2: lib('bolt', 10, { main: 'mustard', detail: 'white', backing: 'black' }),
+    back: x('flame', 21, { dy: -1.5 }), name: words('GAME ON', 'coral', 'white'), line: words('SINCE 2027', 'white', 'coral', { arch: 0, size: 28 }) } },
+  { field: '#202f4d', word: 'دفعة ٢٧', view: 'heroBack', body: 'coral', sleeves: 'cream', rib: 'navy', ribStyle: 'two', stripe: 'cream', snaps: 'navy', items: {
+    chestL: x('flower', 12), chestR: x('bear', 11), sleeveL1: x('rose', 12), sleeveL2: x('planet', 11), sleeveR1: x('cap', 12), sleeveR2: x('rose', 11), sleeveR3: x('flower', 9),
+    back: x('bear', 21, { dy: -1.5 }), name: words('دفعة ٢٧', 'cream', 'navy', { font: 'block', arch: 30, size: 33 }), line: words('BE DISTINCT', 'navy', 'cream', { arch: 0, size: 30 }) } },
+]
 // Where a customer starts: a finished colourway with every position free.
 export const START = { ...PRESETS[0], items: {} }
 // Uploaded designs land on the first free position in this order.
@@ -108,3 +115,13 @@ export const FILL = ['chestL', 'back', 'sleeveL1', 'sleeveR1', 'chestR', 'sleeve
 export const textStyle = (id, text = '') => item({ kind: 'text', text, font: 'graduate', main: 'cream', backing: id === 'name' ? 'coral' : null, finish: id === 'name' ? 'chenille' : 'embroidery', arch: id === 'name' ? 40 : 0, size: id === 'name' ? 31 : 26 })
 export const blankItem = item
 export const colorName = (id, t) => id ? t(color(id).ar, color(id).en) : t('بدون', 'None')
+// A random jacket whose colours always belong together.
+const PAIRS = [['navy', 'cream', 'coral'], ['black', 'white', 'red'], ['forest', 'cream', 'mustard'], ['burgundy', 'beige', 'cream'], ['royal', 'white', 'mustard'], ['teal', 'cream', 'orange'], ['purple', 'white', 'pink'], ['coral', 'cream', 'navy'], ['mustard', 'navy', 'cream'], ['sky', 'white', 'navy'], ['olive', 'cream', 'orange'], ['charcoal', 'sky', 'white'], ['pink', 'white', 'burgundy'], ['brown', 'beige', 'cream'], ['red', 'black', 'white']]
+export function surprise(now) {
+  const any = l => l[Math.floor(Math.random() * l.length)], [body, sleeves, stripe] = any(PAIRS.filter(p => p[0] !== now))
+  return { body, sleeves, stripe, rib: Math.random() < .75 ? body : stripe === 'white' || stripe === 'cream' ? body : sleeves, ribStyle: any(['one', 'two', 'three']), snaps: any([sleeves, stripe]) }
+}
+
+// Page colour that makes a jacket stand out.
+const GROUND = { navy: '#f5b3aa', royal: '#f7c98b', sky: '#f5b3aa', teal: '#f7cfa0', black: '#f2c45c', charcoal: '#f2c45c', gray: '#f5b3aa', white: '#8fc1e6', cream: '#8fc1e6', beige: '#9ccbe0', burgundy: '#f6cf9b', red: '#9fcdec', coral: '#9fcdec', pink: '#a9d3c4', purple: '#f5cb66', mustard: '#9ccbea', orange: '#a5d2ea', brown: '#f3c98f', forest: '#f6c08f', olive: '#f4c9a0' }
+export const ground = id => GROUND[id] || '#f5b3aa'

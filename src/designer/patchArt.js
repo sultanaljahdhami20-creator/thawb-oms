@@ -10,15 +10,15 @@ export const loadImage = src => new Promise((ok, no) => { const i = new Image();
 
 // --- artwork ---------------------------------------------------------------
 const isArabic = s => /[\u0600-\u06ff]/.test(s)
-async function drawText({ text, font, main, arch = 0 }) {
-  const f = FONTS.find(x => x.id === font) || FONTS[0], ar = isArabic(text), px = 190, css = `${ar ? f.arWeight || f.weight : f.weight} ${px}px ${f.family}`
+async function drawText({ text, font, main, arch = 0 }, px = 190) {
+  const f = FONTS.find(x => x.id === font) || FONTS[0], ar = isArabic(text), css = `${ar ? f.arWeight || f.weight : f.weight} ${px}px ${f.family}`
   await Promise.all([document.fonts.load(css, text), document.fonts.load(css, 'A')]).catch(() => {})
   const probe = context(canvas(1, 1)); probe.font = css
   const space = ar || f.id === 'script' ? 0 : px * .05; if ('letterSpacing' in probe) probe.letterSpacing = space + 'px'
-  const m = probe.measureText(text), pad = 24, W = Math.ceil(m.width + pad * 2 + (m.actualBoundingBoxLeft > 0 ? m.actualBoundingBoxLeft : 0)), up = m.actualBoundingBoxAscent + pad, H = Math.ceil(up + m.actualBoundingBoxDescent + pad)
+  const m = probe.measureText(text), pad = px / 8, W = Math.ceil(m.width + pad * 2 + (m.actualBoundingBoxLeft > 0 ? m.actualBoundingBoxLeft : 0)), up = m.actualBoundingBoxAscent + pad, H = Math.ceil(up + m.actualBoundingBoxDescent + pad)
   const flat = canvas(W, H), g = context(flat); g.font = css; if ('letterSpacing' in g) g.letterSpacing = space + 'px'
   g.textAlign = 'center'; g.direction = ar ? 'rtl' : 'ltr'; g.fillStyle = color(main).hex; g.fillText(text, W / 2 + space / 2, up)
-  if (f.id === 'graduate') { g.strokeStyle = g.fillStyle; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeText(text, W / 2 + space / 2, up) }
+  if (f.id === 'graduate') { g.strokeStyle = g.fillStyle; g.lineWidth = px / 21; g.lineJoin = 'round'; g.strokeText(text, W / 2 + space / 2, up) }
   if (!arch) return flat
   // Bend the finished line in thin columns, which keeps joined Arabic letters joined.
   const angle = arch / 100 * 2.1, R = W / angle, top = R + H, half = angle / 2
@@ -31,8 +31,8 @@ async function drawText({ text, font, main, arch = 0 }) {
 }
 
 let mark
-async function drawSource(item) {
-  if (item.kind === 'text' || item.kind === 'letter') return drawText(item)
+async function drawSource(item, fine) {
+  if (item.kind === 'text' || item.kind === 'letter') return drawText(item, fine ? 460 : 190)
   if (item.kind === 'image') {
     const img = await loadImage(item.src), c = canvas(img.naturalWidth, img.naturalHeight), g = context(c); g.drawImage(img, 0, 0)
     if (item.cut !== false) g.putImageData(new ImageData(removeBackground(g.getImageData(0, 0, c.width, c.height), item.tolerance ?? 16, item.inside !== false), c.width, c.height), 0, 0)
@@ -44,7 +44,7 @@ async function drawSource(item) {
   }
   const lib = LIBRARY.find(l => l.id === item.lib) || LIBRARY[0]
   const img = await loadImage('data:image/svg+xml,' + encodeURIComponent(lib.svg(color(item.main).hex, color(item.detail || 'white').hex)))
-  const c = canvas(600, 600); context(c).drawImage(img, 0, 0, 600, 600); return c
+  const n = fine ? 1800 : 600, c = canvas(n, n); context(c).drawImage(img, 0, 0, n, n); return c
 }
 
 // Distance (px) from every pixel to the nearest one where mask is 0. Two-pass chamfer.
@@ -64,15 +64,15 @@ function distance(mask, w, h, rim = 1) {
 }
 
 /** @returns {Promise<{color:HTMLCanvasElement, relief:HTMLCanvasElement, w:number, h:number, real:number[]}|null>} w and h are the sheet, real is the finished patch, in cm */
-export async function buildPatch(item) {
-  const src = await drawSource(item), g = context(src), all = g.getImageData(0, 0, src.width, src.height).data
+export async function buildPatch(item, max = 0) {
+  const src = await drawSource(item, max), g = context(src), all = g.getImageData(0, 0, src.width, src.height).data
   let x0 = src.width, y0 = src.height, x1 = -1, y1 = -1
   for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) if (all[4 * (y * src.width + x) + 3] > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
   if (x1 < x0) return null
   const sw = x1 - x0 + 1, sh = y1 - y0 + 1, wide = item.kind === 'text', sizePx = wide ? sw : Math.max(sw, sh)
   // Short names would fill the whole back if stretched to full width, so letter height is capped too.
   const room = (item.arch ? 12 : 7) * sw / sh, size = wide && room < 30 ? item.size * room / 30 : item.size
-  const res = Math.min(wide ? 1000 : 560, Math.max(260, size * 34)), k = res / sizePx, cm = size / res // cm per pixel
+  const res = max || Math.min(wide ? 1000 : 560, Math.max(260, size * 34)), k = res / sizePx, cm = size / res // cm per pixel
   const edge = item.backing ? Math.max(3, (item.size > 15 ? .62 : .42) / cm) : 0, pad = Math.ceil(edge + .55 / cm)
   const W = Math.round(sw * k + pad * 2), H = Math.round(sh * k + pad * 2)
   const art = canvas(W, H), a = context(art); a.imageSmoothingQuality = 'high'; a.drawImage(src, x0, y0, sw, sh, pad, pad, sw * k, sh * k)
@@ -96,6 +96,14 @@ export async function buildPatch(item) {
   a.putImageData(image, 0, 0); rg.putImageData(ri, 0, 0)
   const trim = 2 * (pad - edge) * cm
   return { color: art, relief, w: W * cm, h: H * cm, real: [W * cm - trim, H * cm - trim].map(v => Math.round(v * 2) / 2) }
+}
+
+// The finished patch on a clear ground, large enough to digitise or print.
+export async function flatPatch(item, max = 1600) {
+  const p = await buildPatch(item, max); if (!p) return null
+  const g = context(p.color), w = p.color.width, h = p.color.height, c = g.getImageData(0, 0, w, h), r = context(p.relief).getImageData(0, 0, w, h).data
+  for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = r[i] ? 255 : 0
+  g.putImageData(c, 0, 0); return { canvas: p.color, w: p.w, h: p.h, real: p.real }
 }
 
 // Without felt, edge pixels would blend into black; carry the artwork's colour a little past its edge.
