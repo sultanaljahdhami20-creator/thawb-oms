@@ -36,7 +36,9 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
   lights.add(key, rim, key.target, rim.target); lights.position.y = 1.12; scene.add(lights)
 
   const shared = { lining: { value: linear('#3a4560') }, stripe: { value: linear('#fff') }, bands: { value: [0, 0, 0].map(() => new THREE.Vector2()) } }
-  const gltf = await new GLTFLoader().loadAsync(modelUrl, e => onProgress?.(e.loaded, e.total))
+  const loader = new GLTFLoader()
+  // A single-file build (--assetsInlineLimit) carries the model as a data URL, which strict pages refuse to fetch.
+  const gltf = modelUrl.startsWith('data:') ? await loader.parseAsync(Uint8Array.from(atob(modelUrl.slice(modelUrl.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer, '') : await loader.loadAsync(modelUrl, e => onProgress?.(e.loaded, e.total))
   const mats = { body: jacketMaterial('cloth', shared), sleeves: jacketMaterial('cloth', shared), hem: jacketMaterial('rib', shared, { height: 6.5 }), cuff: jacketMaterial('rib', shared, { height: 7 }), collar: jacketMaterial('rib', shared, { height: 4.9 }) }
   const jacket = new THREE.Group(), surfaces = {}, panels = {}
   const meshes = []; gltf.scene.traverse(o => o.isMesh && meshes.push(o))
