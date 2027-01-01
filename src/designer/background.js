@@ -11,18 +11,33 @@ export function hasTransparency(data) {
   return clear > data.length / 4 * .01
 }
 
-// Finds the colours around the border, then clears everything connected to the border that matches them.
-// `inside` also clears enclosed areas of the same colour, such as the middle of an "O".
-export function removeBackground(image, tolerance = 16, inside = true) {
-  const { width: w, height: h, data: d } = image, n = w * h
-  const L = new Float32Array(3 * n); for (let i = 0; i < n; i++) L.set(lab(d[4 * i], d[4 * i + 1], d[4 * i + 2]), 3 * i)
-  const border = []; for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1)
-  const keys = [] // up to three border colours covers flat, two-tone and fake-checkerboard backgrounds
+const toLab = (d, n) => { const L = new Float32Array(3 * n); for (let i = 0; i < n; i++) L.set(lab(d[4 * i], d[4 * i + 1], d[4 * i + 2]), 3 * i); return L }
+
+// The colours along the picture's border, most common first. Several of them cover two-tone and fake-checkerboard backgrounds.
+function borderColours(L, w, h) {
+  const border = [], keys = []
+  for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x)
+  for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1)
   for (const i of border) {
     const c = [L[3 * i], L[3 * i + 1], L[3 * i + 2]], k = keys.find(k => Math.hypot(k.c[0] - c[0], k.c[1] - c[1], k.c[2] - c[2]) < 9)
     if (k) { k.n++; for (let a = 0; a < 3; a++) k.c[a] += (c[a] - k.c[a]) / k.n } else keys.push({ c, n: 1 })
   }
-  keys.sort((a, b) => b.n - a.n); const bg = keys.filter((k, i) => i < 3 && k.n > border.length * .08)
+  return { border, keys: keys.sort((a, b) => b.n - a.n) }
+}
+
+// A logo on a plain ground can be cut out safely; a busy photo is better left whole.
+export function isPlainBackground({ width: w, height: h, data }) {
+  const { border, keys } = borderColours(toLab(data, w * h), w, h)
+  return keys.slice(0, 2).reduce((n, k) => n + k.n, 0) > border.length * .7
+}
+
+// Finds the colours around the border, then clears everything connected to the border that matches them.
+// `inside` also clears enclosed areas of the same colour, such as the middle of an "O".
+export function removeBackground(image, tolerance = 16, inside = true) {
+  const { width: w, height: h, data: d } = image, n = w * h
+  const L = toLab(d, n)
+  const { border, keys } = borderColours(L, w, h)
+  const bg = keys.filter((k, i) => i < 3 && k.n > border.length * .08)
   if (!bg.length) bg.push(keys[0])
   const dist = new Float32Array(n).fill(1e9)
   for (let i = 0; i < n; i++) for (const k of bg) dist[i] = Math.min(dist[i], Math.hypot(L[3 * i] - k.c[0], L[3 * i + 1] - k.c[1], L[3 * i + 2] - k.c[2]))

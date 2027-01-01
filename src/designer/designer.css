@@ -1,109 +1,97 @@
-:root { --ink: #202f4d; --coral: #e05e5c; --coral-deep: #c23f3e; --stage: #eceae6; --paper: #fff; --soft: #f4f4f4; --line: #dcdfe4; --mid: #5a657a; color-scheme: light }
+:root { --ink: #202f4d; --coral: #e05e5c; --coral-deep: #bf3c3b; --tint: #f9dfde; --stage: #e9ebee; --paper: #fff; --soft: #f1f2f4; --line: #d2d5db; --mid: #56617a; color-scheme: light }
 * { box-sizing: border-box; min-width: 0 }
 html, body, #designer { height: 100%; margin: 0 }
-body { background: var(--stage); color: var(--ink); font: 400 16px/1.6 "Alexandria Variable", "Segoe UI", Tahoma, Arial, sans-serif; -webkit-font-smoothing: antialiased }
+body { background: var(--stage); color: var(--ink); font: 400 16px/1.55 "Alexandria Variable", "Segoe UI", Tahoma, Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100% }
 button, input, textarea { font: inherit; color: inherit }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation }
-button svg { width: 20px; height: 20px; stroke-width: 1.9; flex: none }
+button:disabled { cursor: default }
+svg { width: 20px; height: 20px; stroke-width: 2; flex: none }
 :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px }
-h1, h2, h3, p, dl, dd, figure { margin: 0 }
-fieldset { border: 0; margin: 0; padding: 0 }
-.hidden { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none }
+h1, h2, p, dl, dd, ul, figure { margin: 0; padding: 0 } ul { list-style: none } img { max-width: 100% }
+h1 { font-size: 24px; font-weight: 700; line-height: 1.3 } h2 { font-size: 19px; font-weight: 650; line-height: 1.35 }
+h2 b { color: var(--coral-deep); margin-inline-start: 4px }
 
-.designer { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 460px) }
-.stage { position: relative; overflow: hidden; background: radial-gradient(ellipse 75% 62% at 50% 44%, #fbfaf8, var(--stage) 72%) }
+/* the jacket fills the page; the panel sits beside it, or under it on a phone */
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(370px, 32vw, 440px) }
+.stage { position: relative; overflow: hidden; background: radial-gradient(ellipse 70% 60% at 50% 42%, #fff, var(--stage) 78%) }
 .canvas, .canvas canvas { position: absolute; inset: 0; display: block; outline: 0 }
-.stage > header { position: absolute; inset: 0 0 auto; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; pointer-events: none }
+.stage > header { position: absolute; inset: 0 0 auto; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none }
 .stage > header button { pointer-events: auto }
-.brand { display: flex; gap: 10px; align-items: center; direction: ltr }
-.brand i { width: 36px; height: 38px; background: var(--coral); -webkit-mask: url(./assets/mark.png) center / contain no-repeat; mask: url(./assets/mark.png) center / contain no-repeat }
-.brand strong { display: block; font-size: 19px; font-weight: 800; line-height: 1; letter-spacing: -.02em }
-.brand small { font-size: 13px; line-height: 1.2; font-weight: 500 }
-.tools { display: flex; gap: 8px }
-.tools button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; background: #fffc; display: grid; place-items: center; font-size: 14px; font-weight: 500 }
-.tools button:disabled { opacity: .4; cursor: default }
-.views { position: absolute; inset: auto 0 22px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; background: var(--ink); color: #fff; border-radius: 26px; padding: 4px }
-.views button { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; font-weight: 500; white-space: nowrap }
-.views [aria-pressed=true] { background: #fff; color: var(--ink) }
-.dots { direction: ltr }
-.dots button { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; transition: opacity .2s }
-.dots svg { background: var(--coral); color: #fff; border-radius: 50%; padding: 5px; width: 28px; height: 28px; stroke-width: 2.6; box-shadow: 0 0 0 4px #ffffffb3 }
+.brand { display: flex; gap: 9px; align-items: center; direction: ltr }
+.brand i { width: 32px; height: 34px; background: var(--coral); -webkit-mask: url(./assets/mark.png) center / contain no-repeat; mask: url(./assets/mark.png) center / contain no-repeat }
+.brand strong { display: block; font-size: 18px; font-weight: 800; line-height: 1 } .brand small { display: block; font-size: 13px; line-height: 1.2; font-weight: 500 }
+.tools { display: flex; gap: 6px }
+.tools button { height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; background: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 600 } .tools button:disabled { opacity: .45 }
+.views { position: absolute; inset: auto 0 18px; margin: auto; width: fit-content; display: flex; gap: 2px; background: #fff; border-radius: 24px; padding: 4px }
+.views button { height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 500 } .views [aria-pressed=true] { background: var(--ink); color: #fff }
+.dots { direction: ltr } .dots button { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; transition: opacity .2s }
+.dots svg { background: var(--coral); color: #fff; border-radius: 50%; padding: 5px; width: 28px; height: 28px; stroke-width: 2.8; box-shadow: 0 0 0 4px #ffffffb3 }
 .loading { position: absolute; inset: 42% 24px auto; text-align: center; font-weight: 500 }
-progress { display: block; width: 180px; height: 5px; margin: 14px auto 0; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: #d4d1cb }
-progress::-webkit-progress-bar { background: #d4d1cb } progress::-webkit-progress-value { background: var(--coral) } progress::-moz-progress-bar { background: var(--coral) }
+progress { display: block; width: 180px; height: 6px; margin: 14px auto 0; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: #0002 }
+progress::-webkit-progress-bar { background: none } progress::-webkit-progress-value { background: var(--ink) } progress::-moz-progress-bar { background: var(--ink) }
+
+/* first screen: one question, two answers */
+[data-screen=home] { background: var(--coral) } [data-screen=home] .stage { background: radial-gradient(ellipse 62% 58% at 50% 46%, #f08a86, var(--coral) 76%) } [data-screen=home] .brand i { background: #fff } [data-screen=home] .brand { color: #fff }
+.home { align-self: center; padding: 24px; padding-inline-end: clamp(24px, 4vw, 56px); display: grid; gap: 22px }
+.home h1 { color: #fff; font-size: clamp(32px, 3.6vw, 50px); font-weight: 800; line-height: 1.2; text-wrap: balance }
+.ways { display: grid; gap: 10px }
+.ways button { display: flex; align-items: center; gap: 14px; text-align: start; padding: 18px; border-radius: 18px; background: #fff; transition: background .15s } .ways button:hover { background: var(--tint) }
+.ways span { flex: 1 } .ways strong { display: block; font-size: 19px; font-weight: 700 } .ways small { font-size: 14px; color: var(--mid) } .ways svg:first-child { width: 28px; height: 28px; color: var(--coral-deep) }
+.resume { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 24px; background: var(--ink); color: #fff; font-weight: 600 }
 
 .panel { background: var(--paper); display: flex; flex-direction: column; min-height: 0 }
-.steps { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding: 0 12px; flex: none }
-.steps button { flex: 1 0 auto; height: 60px; padding: 0 10px; font-size: 14px; color: var(--mid); white-space: nowrap; border-bottom: 3px solid transparent }
-.steps [aria-current] { color: var(--ink); font-weight: 650; border-color: var(--coral) }
-.body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 26px 24px 36px; display: flex; flex-direction: column; gap: 26px; scrollbar-width: thin }
-.body > * { flex: none }
-h1 { font-size: 32px; font-weight: 750; line-height: 1.25; letter-spacing: -.01em }
-h2 { font-size: 25px; font-weight: 700; line-height: 1.3 }
-h3 { font-size: 15px; font-weight: 650; margin-bottom: 8px }
-.lead { color: var(--mid); font-size: 15px; margin-top: -18px }
-.title { display: flex; justify-content: space-between; align-items: center; gap: 12px }
-legend, .field, .slider span { font-size: 15px; font-weight: 550; padding: 0 }
-legend { margin-bottom: 11px } legend b, .slider b { font-weight: 400; color: var(--mid); margin-inline-start: 6px }
+.dock { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line) }
+.dock button { height: 60px; border-radius: 14px; display: grid; place-content: center; justify-items: center; gap: 3px; font-size: 13px; font-weight: 550; color: var(--mid) } .dock svg { width: 22px; height: 22px }
+.dock [aria-current] { background: var(--ink); color: #fff } .dock [data-final]:not([aria-current]) { color: var(--coral-deep) }
+.body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px 32px; display: flex; flex-direction: column; gap: 20px; scrollbar-width: thin } .body > * { flex: none }
+footer { flex: none; padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px)) }
+.primary, .secondary { width: 100%; min-height: 52px; padding: 8px 16px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; text-align: center; text-decoration: none; line-height: 1.35 }
+.primary { background: var(--coral-deep); color: #fff } .primary:hover { background: #a63130 } .primary:disabled { background: var(--soft); color: var(--mid); font-weight: 500; font-size: 15px } .secondary { background: var(--soft) }
 
-.swatches > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px }
-.swatches button { height: 44px; display: grid; place-items: center; border-radius: 50% }
-.swatches button::before { content: ""; width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px #0000002b; transition: transform .15s }
-.swatches [aria-pressed=true]::before { transform: scale(.86); box-shadow: inset 0 0 0 1px #0000002b, 0 0 0 3px #fff, 0 0 0 6px var(--ink) }
-.swatches .none::before { background: linear-gradient(135deg, #fff 46%, var(--coral) 47% 53%, #fff 54%) }
-.presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
-.presets button { padding: 10px 6px; border-radius: 14px; background: var(--soft); font-size: 13px; line-height: 1.35; display: grid; justify-items: center; gap: 8px; align-content: start }
-.presets [aria-pressed=true], .ribs [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) }
-.presets i { width: 66px; height: 34px; border-radius: 9px; background: linear-gradient(var(--d) 0 0) bottom / 100% 9px no-repeat, linear-gradient(90deg, var(--b) 0 24%, var(--a) 24% 76%, var(--b) 76%); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px #0000001f }
-.presets i::after { content: ""; position: absolute; inset: auto 0 3px; height: 3px; background: var(--c) }
-.ribs > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
-.ribs button { border-radius: 14px; background: var(--soft); padding: 9px 6px; font-size: 13px; line-height: 1.35; display: grid; gap: 7px; justify-items: center; align-content: start }
-.ribs i { position: relative; width: 100%; max-width: 72px; height: 42px; border-radius: 7px; overflow: hidden; box-shadow: inset 0 0 0 1px #0000001f }
-.ribs i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0003 0 1.5px, transparent 1.5px 5px) }
-.ribs span { position: absolute; inset-inline: 0 }
+/* uploading is the loudest thing on its screen */
+.upload { position: relative; display: flex; align-items: center; gap: 14px; cursor: pointer } .upload[data-busy] { opacity: .65; cursor: progress }
+.upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0 } .upload:focus-within { outline: 3px solid var(--coral); outline-offset: 2px }
+.hero-upload { background: var(--coral-deep); color: #fff; border-radius: 18px; padding: 20px } .hero-upload:hover { background: #a63130 } .hero-upload svg { width: 36px; height: 36px } .hero-upload strong { display: block; font-size: 20px; font-weight: 700; line-height: 1.3 } .hero-upload small { font-size: 14px }
+.file-upload { border: 2px dashed #9ea8b9; border-radius: 14px; padding: 14px 16px; font-weight: 600 } .file-upload svg { width: 26px; height: 26px; color: var(--coral-deep) } .file-upload small { display: block; font-weight: 400; font-size: 13px; color: var(--mid) }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .pair > button:not(.secondary) { min-height: 52px; border-radius: 14px; background: var(--soft); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600 } .pair [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) }
+.library { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px } .library button { aspect-ratio: 1; border-radius: 12px; background: var(--soft); padding: 9px } .library img { width: 100%; height: 100%; object-fit: contain }
+.placed { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px } .placed button { display: grid; gap: 6px; justify-items: center; align-content: start; padding: 10px 6px; border-radius: 14px; background: var(--soft); font-size: 13px; line-height: 1.35 } .placed img, .placed b { height: 52px; max-width: 72px; object-fit: contain; display: grid; place-items: center; font-size: 30px }
+.files { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px } .files figure { position: relative } .files img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--soft) } .files button { position: absolute; inset: -6px -6px auto auto; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center } .files button svg { width: 16px } .files.large { grid-template-columns: 1fr 1fr; margin-top: 14px } .files.large img { aspect-ratio: auto }
 
-.choice > div { display: flex; flex-wrap: wrap; gap: 8px }
-.choice button { min-height: 44px; min-width: 54px; padding: 0 16px; border-radius: 22px; background: var(--soft); font-size: 14px; font-weight: 500 }
-.choice [aria-pressed=true] { background: var(--ink); color: #fff }
-.slider { display: grid; gap: 4px }
-input[type=range] { width: 100%; height: 34px; accent-color: var(--ink); margin: 0 }
-.field { display: grid; gap: 7px }
-.field input, .field textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 14px; background: #fff; font-weight: 400; font-size: 16px; resize: vertical }
-.field ::placeholder { color: #8b94a4 } .field :focus { outline: 0; border-color: var(--ink) }
-.big input { font-size: 21px; font-weight: 600 }
-.check { display: flex; gap: 10px; align-items: center; min-height: 34px; font-size: 15px } .check input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0 }
+.label { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; margin-bottom: 9px } .label b, .label small, .field small { font-weight: 400; font-size: 14px; color: var(--mid) }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -20px; padding: 2px 20px } .chips::-webkit-scrollbar { display: none }
+.chips button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 22px; background: var(--soft); font-size: 14px; font-weight: 550; white-space: nowrap; display: flex; align-items: center; gap: 7px } .chips [aria-pressed=true] { background: var(--ink); color: #fff }
+.dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px #0003, 0 0 0 2px #fff6 }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px } .swatches button { height: 46px; display: grid; place-items: center }
+.swatches button::before { content: ""; width: 38px; height: 38px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px #0000002b } .swatches [aria-pressed=true]::before { width: 32px; height: 32px; box-shadow: inset 0 0 0 1px #0000002b, 0 0 0 3px #fff, 0 0 0 6px var(--ink) } .swatches .none::before { background: linear-gradient(135deg, #fff 46%, var(--coral) 47% 53%, #fff 54%) }
+.presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px } .ribs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.presets button, .ribs button { padding: 11px 6px; border-radius: 14px; background: var(--soft); font-size: 13px; line-height: 1.35; display: grid; justify-items: center; gap: 8px; align-content: start } .presets [aria-pressed=true], .ribs [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--ink) }
+.presets i { width: 76px; height: 44px; border-radius: 10px; background: linear-gradient(var(--d) 0 0) bottom / 100% 11px no-repeat, linear-gradient(90deg, var(--b) 0 24%, var(--a) 24% 76%, var(--b) 76%); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px #0000001f } .presets i::after { content: ""; position: absolute; inset: auto 0 4px; height: 3px; background: var(--c) }
+.ribs i { position: relative; width: 100%; max-width: 70px; height: 40px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px #0000001f } .ribs i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0003 0 1.5px, transparent 1.5px 5px) } .ribs span { position: absolute; inset-inline: 0 }
 
-.group { border-top: 1px solid var(--line); padding-top: 16px } .lead + .group { border: 0; padding: 0 }
-.slot { border-radius: 14px } .slot[data-open=true] { background: var(--soft); margin: 6px -12px; padding: 0 12px 18px }
-.slot-head { width: 100%; min-height: 58px; text-align: start; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 8px 0 }
-.slot-head strong { font-weight: 550; font-size: 15px } .slot-head small { grid-row: 2; font-size: 13px; color: var(--mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.slot-head svg { grid-area: 1 / 2 / 3; color: var(--coral); width: 24px; height: 24px } .slot-head:has(.lucide-check) svg { color: var(--ink) }
-.editor { display: grid; gap: 20px; padding-top: 6px } .slot .choice button, .slot .library button { background: #fff } .slot .choice [aria-pressed=true] { background: var(--ink) }
-.drop { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px; text-align: start; border: 2px dashed #a9b2c1; border-radius: 14px; background: #fff; font-size: 14px; color: var(--mid) }
-.drop strong { display: block; color: var(--ink); font-weight: 600; font-size: 15px } .drop svg { width: 30px; height: 30px; color: var(--coral) }
-.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px }
-.library button { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; padding: 10px } .library img { width: 100%; height: 100%; object-fit: contain } .library [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--ink) }
-.row { display: flex; flex-wrap: wrap; gap: 4px 18px }
-.quiet { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500 } .quiet svg { width: 18px } .danger { color: var(--coral-deep) }
-.tip { font-size: 14px; color: var(--mid) } .tip button, .error button { text-decoration: underline; text-underline-offset: 4px; font-weight: 550; margin-inline-start: 6px; color: var(--ink); min-height: 32px }
-.error { color: #a52f2f; font-size: 15px; font-weight: 500 }
-.text-zone { display: grid; gap: 20px } .text-zone + .text-zone { border-top: 1px solid var(--line); padding-top: 24px }
+.head { display: flex; align-items: center; gap: 8px } .head h2 { flex: 1 } .icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--soft) } .icon:disabled { opacity: .5 }
+.done { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px }
+.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .stepper { display: grid; gap: 4px; background: var(--soft); border-radius: 14px; padding: 9px 8px 6px; font-size: 14px; font-weight: 550; text-align: center }
+.stepper div { display: flex; align-items: center; justify-content: space-between } .stepper button { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center } .stepper button:disabled { opacity: .4 } .stepper output { font-size: 16px; font-weight: 650; white-space: nowrap }
+.sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px } .sizes button { height: 50px; border-radius: 14px; background: var(--soft); font-weight: 650 } .sizes [aria-pressed=true] { background: var(--ink); color: #fff }
+.field { display: grid; gap: 6px; font-size: 15px; font-weight: 600 } .field small { margin-inline-start: 7px } .field input, .field textarea, .share input { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 50px; background: #fff; font-weight: 400; font-size: 16px; resize: vertical; text-align: start } .field input[dir=ltr] { text-align: end } html[dir=ltr] .field input[dir=ltr] { text-align: start } .field ::placeholder { color: #737d90 } .field :focus { outline: 0; border-color: var(--ink) }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 15px; cursor: pointer } .check input { width: 22px; height: 22px; accent-color: var(--ink); margin: 0; flex: none }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px } .quiet, .more { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600 } .quiet svg, .more svg { width: 18px; height: 18px } .danger { color: var(--coral-deep) } .more { align-self: start; color: var(--mid) } .more[aria-expanded=true] svg { transform: rotate(180deg) }
+.tip { font-size: 14px; color: var(--mid) } .error { color: #9c2323; background: var(--tint); border-radius: 12px; padding: 11px 14px; font-size: 15px; font-weight: 500 } .intro p { color: var(--mid); font-size: 15px; margin-top: 4px }
 
-.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .shots img { width: 100%; display: block; border-radius: 12px; background: var(--stage); aspect-ratio: 80 / 76 } figcaption { font-size: 13px; color: var(--mid); margin-top: 4px }
-dl > div { display: grid; grid-template-columns: 8em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px } dt { color: var(--mid) } dd { font-weight: 500; text-align: start; overflow-wrap: anywhere; white-space: pre-wrap }
-.send { display: grid; gap: 10px }
-footer { flex: none; padding: 12px 24px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line) }
-.primary, .secondary { width: 100%; min-height: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 650; text-decoration: none }
-.primary { background: var(--coral-deep); color: #fff } .primary:hover { background: #aa3332 } .secondary { box-shadow: inset 0 0 0 1.5px var(--ink) }
+/* group pages */
+.panel section { display: grid; gap: 12px } .share { background: var(--ink); color: #fff; border-radius: 18px; padding: 18px } .share input { border: 0; background: #fff1; color: #fff; font-size: 14px } .share .secondary { background: #fff; color: var(--ink) } .share .pair > * { font-size: 15px }
+.totals { display: flex; flex-wrap: wrap; gap: 6px } .totals span { display: flex; gap: 7px; align-items: baseline; padding: 5px 13px; border-radius: 18px; background: var(--tint); font-size: 14px } .totals b { font-size: 18px }
+.members li { border-bottom: 1px solid var(--line) } .members li > button { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start } .members strong { display: block; font-weight: 600 } .members small { font-size: 14px; color: var(--mid) } .members li > button > b { min-width: 44px; text-align: center; padding: 5px 8px; border-radius: 10px; background: var(--soft) } .members [data-open=true] > button > b { background: var(--ink); color: #fff } .members li > div { padding-bottom: 10px; font-size: 15px }
+.success { text-align: center; display: grid; justify-items: center; gap: 10px; padding-top: 10px } .success > i { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--coral-deep); color: #fff } .success > i svg { width: 32px; height: 32px } .success dl { width: 100% }
+dl > div { display: grid; grid-template-columns: 8em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; text-align: start } dt { color: var(--mid) } dd { font-weight: 550; text-align: start; overflow-wrap: anywhere; white-space: pre-wrap } summary { min-height: 44px; display: list-item; align-content: center; font-weight: 600; cursor: pointer }
 
 @media (max-width: 820px) {
-  .designer { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50% minmax(0, 1fr) }
-  .designer[data-step=review], .designer[data-step=details] { grid-template-rows: 34% minmax(0, 1fr) }
-  .stage > header { padding: 10px 14px } .brand i { width: 30px; height: 32px }
-  .views { inset-block-end: 10px } .views button { padding: 0 12px; height: 40px; font-size: 13px }
-  .designer[data-step=details] .views, .designer[data-step=review] .views { display: none }
-  .steps { padding: 0 4px } .steps button { height: 50px }
-  .body { padding: 20px 16px 28px; gap: 22px } .lead { margin-top: -15px } h1 { font-size: 27px } h2 { font-size: 23px }
-  footer { padding: 9px 16px calc(10px + env(safe-area-inset-bottom, 0px)) } .primary, .secondary { min-height: 50px }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46% minmax(0, 1fr) }
+  .app[data-screen=home] { grid-template-rows: minmax(0, 1fr) auto } .app[data-screen=manage] { grid-template-rows: 36% minmax(0, 1fr) }
+  .stage > header { padding: 10px 14px } .views { inset-block-end: 8px } .views button { padding: 0 13px; height: 38px; font-size: 13px }
+  .home { padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)); gap: 14px } .home h1 { font-size: 30px; text-align: center } .ways button { padding: 14px 16px }
+  .panel { border-radius: 22px 22px 0 0; margin-top: -14px; position: relative } .dock { padding: 8px 10px } .dock button { height: 54px } .body { padding: 16px 16px 24px; gap: 18px } .chips { margin-inline: -16px; padding-inline: 16px } footer { padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)) } .hero-upload { padding: 17px }
+  .views { margin-bottom: 14px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }

@@ -93,12 +93,12 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
     if (calm) { put(to); wake(); return }
     fly = { from, to, start: performance.now(), ms }; wake(ms + 300)
   }
-  let current = 'hero'
-  function view(name, zoneId) {
-    current = name; onView?.(name)
-    const v = VIEWS[name]; let to = placeAt(v)
-    if (zoneId) { const s = spotOf(zoneId); to = placeAt(v); to.t.lerp(s.p, .62); to.d = distance(zoneId === 'back' || zone(zoneId).text ? .78 : .56); to.a = zone(zoneId).panel === 'front' ? Math.atan2(s.n.x, s.n.z) * .7 : to.a }
-    go(to)
+  let current = ['hero']
+  function view(name, zoneId) { current = [name, zoneId]; controls.autoRotate = false; onView?.(name); go(aimAt(name, zoneId)) }
+  function aimAt(name, zoneId) {
+    const to = placeAt(VIEWS[name])
+    if (zoneId) { const s = spotOf(zoneId); to.t.lerp(s.p, .62); to.d = distance(zoneId === 'back' || zone(zoneId).text ? .78 : .56); to.a = zone(zoneId).panel === 'front' ? Math.atan2(s.n.x, s.n.z) * .7 : to.a }
+    return to
   }
   const spots = {}
   function spotOf(id, item) {
@@ -109,7 +109,7 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
 
   // --- patches ------------------------------------------------------------
   const patches = new Map(), layer = new THREE.InstancedBufferAttribute(Float32Array.from({ length: LAYERS }, (_, i) => i / LAYERS), 1)
-  let design = null, selected = null, disposed = false
+  let selected = null, disposed = false
   function shape(entry) {
     const { item, art, id } = entry, z = zone(id); if (!art) return
     const s = surfaces[z.panel].sheet(z.at[0] + item.dx, z.at[1] + item.dy, art.w, art.h, item.rot * Math.PI / 180)
@@ -131,7 +131,6 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
     entry.maps?.forEach(t => t.dispose()); entry.maps = [c, r]; entry.art = { w: art.w, h: art.h, real: art.real }; entry.mesh.visible = entry.under.visible = true; shape(entry)
   }
   function update(next) {
-    design = next
     mats.body.color.set(color(next.body).hex); mats.sleeves.color.set(color(next.sleeves).hex)
     for (const k of ['hem', 'cuff', 'collar']) mats[k].color.set(color(next.rib).hex)
     for (const m of Object.values(mats)) m.sheenColor.copy(m.color).lerp(new THREE.Color('#fff'), .16)
@@ -198,21 +197,16 @@ export async function createScene(host, { onPick, onMove, onProgress, onView }) 
   function tick(t) {
     frame = requestAnimationFrame(tick)
     if (fly) { const k = Math.min(1, (t - fly.start) / fly.ms), e = 1 - (1 - k) ** 3, { from, to } = fly; put({ a: from.a + (to.a - from.a) * e, p: from.p + (to.p - from.p) * e, d: from.d + (to.d - from.d) * e, t: from.t.clone().lerp(to.t, e) }); if (k >= 1) fly = null }
-    else if (controls.update()) wake(250)
+    else if (controls.update() || controls.autoRotate) wake(250)
     if (t > until && !fly && !drag) return
     draw(); pin()
   }
-  controls.addEventListener('start', () => { fly = null; wake(1200) }); controls.addEventListener('change', () => wake(250))
-  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.setViewOffset(width, height, 0, 24, width, height); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { fly = null; put(placeAt(VIEWS[current])) } draw(); pin(); wake() }
+  controls.addEventListener('start', () => { fly = null; controls.autoRotate = false; wake(1200) }); controls.addEventListener('change', () => wake(250))
+  function resize() { width = host.clientWidth; height = host.clientHeight; if (!width || !height) return; const d = camera.aspect; camera.aspect = width / height; camera.setViewOffset(width, height, 0, 24, width, height); renderer.setSize(width, height); if (Math.abs(d - camera.aspect) > .01) { fly = null; put(aimAt(...current)) } draw(); pin(); wake() }
   const ro = new ResizeObserver(resize); ro.observe(host); resize(); put(placeAt(VIEWS.hero)); frame = requestAnimationFrame(tick)
 
-  function snapshots(w = 800, h = 760, names = ['front', 'back', 'right', 'left'], background = '#eceae6') {
-    const keep = { ...now(), aspect: camera.aspect, ratio: renderer.getPixelRatio() }; renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); scene.background = new THREE.Color(background)
-    const shots = names.map(n => { put(placeAt(VIEWS[n])); camera.updateMatrixWorld(); draw(); return canvas.toDataURL('image/jpeg', .9) })
-    scene.background = null; renderer.setPixelRatio(keep.ratio); renderer.setSize(width, height); camera.aspect = keep.aspect; camera.setViewOffset(width, height, 0, 24, width, height); put(keep); camera.updateMatrixWorld(); draw(); pin(); return shots
-  }
   return {
-    update, view, select, sizes: () => Object.fromEntries([...patches].filter(([, e]) => e.art).map(([id, e]) => [id, e.art.real])), snapshots, setDots: d => { dots = d; pin(); wake() }, design: () => design,
+    update, view, select, spin() { view('hero'); if (!calm) { controls.autoRotateSpeed = -1.1; controls.autoRotate = true; wake() } }, sizes: () => Object.fromEntries([...patches].filter(([, e]) => e.art).map(([id, e]) => [id, e.art.real])), setDots: d => { dots = d; pin(); wake() },
     dispose() { disposed = true; cancelAnimationFrame(frame); ro.disconnect(); controls.dispose(); for (const id of [...patches.keys()]) drop(id); renderer.dispose(); canvas.remove() },
   }
 }

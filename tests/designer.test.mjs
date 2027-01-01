@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { hasTransparency, removeBackground } from '../src/designer/background.js'
+import { hasTransparency, isPlainBackground, removeBackground } from '../src/designer/background.js'
 import { limit, zone } from '../src/designer/catalog.js'
+import { memberDesign, membersTable, parseRoute, sizeTotals } from '../src/designer/group.js'
+import { documentStore, memoryDocs } from '../src/designer/store.js'
 import { Surface } from '../src/designer/surface.js'
 
 // A red ring on a noisy white page, like a JPEG logo.
@@ -45,4 +47,39 @@ test('the 3D model gives patches their true size on the cloth', () => {
     assert.ok(w > .088 && w < .106, `${panel}: 10 cm patch measures ${(w * 100).toFixed(1)} cm`)
     assert.ok(sheet.normal[3 * (7 * C + 7) + out[0]] * out[1] > .5, panel + ' faces outwards')
   }
+})
+
+test('only plain backgrounds are removed without asking', () => {
+  const photo = ring(); for (let i = 0; i < photo.data.length; i += 4) photo.data.set([(i * 37) % 256, (i * 91) % 256, (i * 53) % 256], i)
+  assert.equal(isPlainBackground(ring()), true); assert.equal(isPlainBackground(photo), false)
+})
+
+test('group links are read strictly', () => {
+  assert.deepEqual(parseRoute('#g-abcdefgh23'), { screen: 'join', code: 'abcdefgh23' })
+  assert.deepEqual(parseRoute('#m-abcdefgh23-' + 'k'.repeat(28)), { screen: 'manage', code: 'abcdefgh23', key: 'k'.repeat(28) })
+  for (const h of ['', '#g-a', '#g-abcdefgh23/x', '#m-abcdefgh23-short']) assert.equal(parseRoute(h).screen, 'home')
+})
+
+test('a member changes only what the organiser allows', () => {
+  const d = { body: 'navy', items: { name: { kind: 'text', text: 'NAME', font: 'block' }, back: { kind: 'letter', text: 'A' } } }, m = { name: 'Sara', patch: { kind: 'image', src: 'x' } }
+  const out = memberDesign(d, { name: true, patch: 'sleeveR1' }, m)
+  assert.equal(out.items.name.text, 'Sara'); assert.equal(out.items.name.font, 'block'); assert.equal(out.items.sleeveR1.src, 'x'); assert.equal(d.items.name.text, 'NAME')
+  assert.deepEqual(memberDesign(d, { name: false, patch: null }, m).items, d.items)
+})
+
+test('the members list is counted by size and safe to open in Excel', () => {
+  const list = [{ person: '=1+1', name: 'A', size: 'L', phone: '+96890000000' }, { person: 'B "b"', size: 'S' }, { person: 'C', size: 'L' }]
+  assert.deepEqual(sizeTotals(list), [['S', 1], ['L', 2]])
+  const csv = membersTable(list, false, ','); assert.ok(csv.includes('"\'=1+1"')); assert.ok(csv.includes('"B ""b"""'))
+})
+
+test('a preview group keeps entries apart and private', async () => {
+  const s = documentStore(memoryDocs()), key = 'k'.repeat(28), a = 'a'.repeat(28), pic = 'data:image/png;base64,AAAA'
+  await s.create('group12345', key, { kind: 'group', title: 'Class', info: { organizer: 'O', phone: '90000000', allow: { name: true } }, design: { items: { back: { src: pic } } } })
+  await s.join('group12345', 'member0001', a, { person: 'One', size: 'M', phone: '91111111' })
+  const open = await s.open('group12345')
+  assert.equal(open.count, 1); assert.equal(open.design.items.back.src, pic); assert.ok(!/9[01]{2}/.test(JSON.stringify(open).replace(pic, '')))
+  await assert.rejects(s.join('group12345', 'member0001', 'b'.repeat(28), { person: 'X', size: 'L' }), { code: 'denied' }); await assert.rejects(s.manage('group12345', a), { code: 'not_found' })
+  await s.update('group12345', key, { closed: true }); await assert.rejects(s.join('group12345', 'member0002', a, { person: 'Late', size: 'L' }), { code: 'closed' })
+  const all = await s.manage('group12345', key); assert.equal(all.members[0].person, 'One'); assert.ok(!('key' in all) && !('key' in all.members[0]))
 })

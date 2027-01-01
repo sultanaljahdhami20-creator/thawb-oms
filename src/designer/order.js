@@ -1,18 +1,11 @@
-import { ALL_ZONES, FINISHES, FONTS, LIBRARY, RIBS, SAMPLE, color } from './catalog'
+// The order as text, for WhatsApp and for the review list.
+import { ALL_ZONES, FINISHES, FONTS, LIBRARY, RIBS, WHATSAPP_NUMBER, color } from './catalog.js'
 
-const KEY = 'thawb-designer-v1'
 const pick = (list, id, ar) => { const x = list.find(i => i.id === id); return x ? x[ar ? 'ar' : 'en'] : '' }
-
-export function loadDraft() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d?.items && d.body) return { ...SAMPLE, ...d } } catch { /* storage may be blocked */ }
-  return null
-}
-export function saveDraft(design) { try { localStorage.setItem(KEY, JSON.stringify(design)) } catch { /* full or blocked: the design still works */ } }
-
 export const isFilled = item => !!item && (item.kind === 'image' ? !!item.src : item.kind === 'library' || !!item.text?.trim())
 
 export function describeItem(item, ar, real) {
-  const what = item.kind === 'image' ? (ar ? 'صورة العميل' : 'Customer image') : item.kind === 'library' ? (item.lib === 'mark' ? (ar ? 'شعار ثوب' : 'THAWB mark') : pick(LIBRARY, item.lib, ar)) : `"${item.text.trim()}"`
+  const what = item.kind === 'image' ? (item.name || (ar ? 'صورة العميل' : 'Customer image')) : item.kind === 'library' ? (item.lib === 'mark' ? (ar ? 'شعار ثوب' : 'THAWB mark') : pick(LIBRARY, item.lib, ar)) : `"${item.text.trim()}"`
   const bits = [what, FINISHES.find(f => f[0] === item.finish)[ar ? 1 : 2]]
   if (item.kind === 'text' || item.kind === 'letter') bits.push((ar ? 'خط ' : '') + pick(FONTS, item.font, ar) + (ar ? '' : ' font'))
   if (item.kind !== 'image') bits.push(color(item.main)[ar ? 'ar' : 'en'] + (item.kind === 'library' && item.lib !== 'mark' ? ' + ' + color(item.detail)[ar ? 'ar' : 'en'] : ''))
@@ -22,24 +15,18 @@ export function describeItem(item, ar, real) {
   return bits.join(ar ? '، ' : ', ')
 }
 
-export function summary(d, ar, sizes = {}) {
-  const c = id => color(id)[ar ? 'ar' : 'en'], rows = []
-  rows.push([ar ? 'القماش' : 'Fabric', ar ? 'قطن' : 'Cotton'], [ar ? 'لون الجاكيت' : 'Jacket', c(d.body)], [ar ? 'لون الأكمام' : 'Sleeves', c(d.sleeves)],
-    [ar ? 'الريب' : 'Ribbing', `${c(d.rib)}${ar ? '، ' : ', '}${pick(RIBS, d.ribStyle, ar)}${d.ribStyle === 'plain' ? '' : ` (${c(d.stripe)})`}`], [ar ? 'الكباسات' : 'Snaps', c(d.snaps)])
+export function designRows(d, ar, sizes = {}) {
+  const c = id => color(id)[ar ? 'ar' : 'en'], rows = [[ar ? 'القماش' : 'Fabric', ar ? 'قطن' : 'Cotton'], [ar ? 'الجاكيت' : 'Jacket', c(d.body)], [ar ? 'الأكمام' : 'Sleeves', c(d.sleeves)],
+    [ar ? 'الريب' : 'Ribbing', `${c(d.rib)}${ar ? '، ' : ', '}${pick(RIBS, d.ribStyle, ar)}${d.ribStyle === 'plain' ? '' : ` (${c(d.stripe)})`}`], [ar ? 'الكباسات' : 'Snaps', c(d.snaps)]]
   for (const z of ALL_ZONES) if (isFilled(d.items[z.id])) rows.push([z[ar ? 'ar' : 'en'], describeItem(d.items[z.id], ar, sizes[z.id])])
-  rows.push([ar ? 'المقاس' : 'Size', d.size || (ar ? 'لم يُحدد' : 'Not chosen')], [ar ? 'العدد' : 'Quantity', String(d.quantity)])
-  if (d.customer.trim()) rows.push([ar ? 'الاسم' : 'Name', d.customer.trim()])
-  if (d.phone.trim()) rows.push([ar ? 'الهاتف' : 'Phone', d.phone.trim()])
-  if (d.area.trim()) rows.push([ar ? 'منطقة التوصيل' : 'Delivery area', d.area.trim()])
-  if (d.notes.trim()) rows.push([ar ? 'ملاحظات' : 'Notes', d.notes.trim()])
   return rows
 }
-export const summaryText = (d, ar, sizes) => [(ar ? 'طلب سينيور جاكيت' : 'Senior jacket order'), ...summary(d, ar, sizes).map(([k, v]) => `${k}: ${v}`)].join('\n')
+export const asText = (title, rows) => [title, ...rows.filter(r => r[1]).map(([k, v]) => `${k}: ${v}`)].join('\n')
 
-export function missing(d, ar) {
-  const m = []
-  if (!d.size) m.push(ar ? 'المقاس' : 'size')
-  if (!d.customer.trim()) m.push(ar ? 'اسمك' : 'your name')
-  if (d.phone.replace(/\D/g, '').length < 8) m.push(ar ? 'رقم الهاتف' : 'phone number')
-  return m
-}
+const KEY = 'thawb-designer-v2'
+export const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d?.design?.items && d.design.body ? d : null } catch { return null } }
+export const saveDraft = draft => { try { localStorage.setItem(KEY, JSON.stringify(draft)) } catch { /* full or blocked: the design still works */ } }
+const LINKS = 'thawb-designer-links'
+export const savedLinks = () => { try { return JSON.parse(localStorage.getItem(LINKS)) || {} } catch { return {} } }
+export const saveLink = (id, value) => { try { localStorage.setItem(LINKS, JSON.stringify({ ...savedLinks(), [id]: value })) } catch { /* the link itself still works */ } }
+export const wa = (text, number = WHATSAPP_NUMBER) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`

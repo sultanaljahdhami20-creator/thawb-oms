@@ -1,22 +1,12 @@
 // Builds the two textures behind a 3D patch: its colours, and its relief
 // (red: pile height, green: soft shadow, blue: 1 on stitching, 0 on felt backing).
 import { LIBRARY, FONTS, color } from './catalog'
-import { hasTransparency, removeBackground } from './background'
+import { removeBackground } from './background'
 import markUrl from './assets/mark.png'
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) })
 const context = c => c.getContext('2d', { willReadFrequently: true })
 export const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('image')); i.src = src })
-
-export async function readUpload(file) {
-  const url = URL.createObjectURL(file)
-  try {
-    const img = await loadImage(url), k = Math.min(1, 720 / Math.max(img.naturalWidth || 720, img.naturalHeight || 720))
-    const c = canvas((img.naturalWidth || 720) * k, (img.naturalHeight || 720) * k), g = context(c); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height)
-    const transparent = hasTransparency(g.getImageData(0, 0, c.width, c.height).data)
-    return { src: c.toDataURL(transparent ? 'image/png' : 'image/webp', .92), transparent }
-  } finally { URL.revokeObjectURL(url) }
-}
 
 // --- artwork ---------------------------------------------------------------
 const isArabic = s => /[\u0600-\u06ff]/.test(s)

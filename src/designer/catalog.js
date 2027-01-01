@@ -100,6 +100,11 @@ export const SAMPLE = {
     name: item({ kind: 'text', text: 'SALIM', font: 'graduate', main: 'cream', backing: 'coral', arch: 40, size: 31 }),
     line: item({ kind: 'text', text: 'CLASS OF 2027', font: 'graduate', main: 'cream', finish: 'embroidery', arch: 0, size: 26 }),
   },
-  size: '', quantity: 1, notes: '', customer: '', phone: '', area: '',
 }
+// Where a customer starts: a finished colourway with every position free.
+export const START = { ...PRESETS[0], items: {} }
+// Uploaded designs land on the first free position in this order.
+export const FILL = ['chestL', 'back', 'sleeveL1', 'sleeveR1', 'chestR', 'sleeveL2', 'sleeveR2', 'sleeveL3', 'sleeveR3']
+export const textStyle = (id, text = '') => item({ kind: 'text', text, font: 'graduate', main: 'cream', backing: id === 'name' ? 'coral' : null, finish: id === 'name' ? 'chenille' : 'embroidery', arch: id === 'name' ? 40 : 0, size: id === 'name' ? 31 : 26 })
 export const blankItem = item
+export const colorName = (id, t) => id ? t(color(id).ar, color(id).en) : t('بدون', 'None')
