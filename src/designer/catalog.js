@@ -56,19 +56,30 @@ export const TEXT_ZONES = [
   { id: 'name', panel: 'back', at: [0, -13], size: 30, max: 40, view: 'back', ar: 'الاسم الخلفي', en: 'Back name', text: true },
   { id: 'line', panel: 'back', at: [0, -46.5], size: 26, max: 40, view: 'back', ar: 'السطر السفلي', en: 'Lower line', text: true },
 ]
-export const ALL_ZONES = [...ZONES, ...TEXT_ZONES]
+// The customer's own texts: up to four, each free to move over the whole jacket. The id says which text and which part it is on now.
+const PART = [['B', 'back', [0, -13], 'back', 28, 40, 'الظهر', 'Back'], ['L', 'front', [14, -21], 'front', 15, 26, 'الصدر يسار', 'Left chest'], ['R', 'front', [-14, -21], 'front', 15, 26, 'الصدر يمين', 'Right chest'], ['r', 'sleeve+', [0, -12], 'right', 17, 28, 'الكم اليمين', 'Right sleeve'], ['l', 'sleeve-', [0, -12], 'left', 17, 28, 'الكم اليسار', 'Left sleeve']]
+export const TEXTS = [1, 2, 3, 4]
+export const FREE_ZONES = TEXTS.flatMap(n => PART.map(([part, panel, at, view, size, max, ar, en]) => ({ id: `text${n}${part}`, free: n, part, panel, at, size, max, view, ar: `نص، ${ar}`, en: `Text, ${en.toLowerCase()}`, place: { ar, en } })))
+export const partAt = (n, panel, x) => FREE_ZONES.find(z => z.free === n && z.panel === panel && (panel !== 'front' || z.at[0] * x >= 0))
+export const ALL_ZONES = [...ZONES, ...TEXT_ZONES, ...FREE_ZONES]
 export const zone = id => ALL_ZONES.find(z => z.id === id)
-// Keep the patch's centre on its own side of the pattern piece.
-export function limit(z, dx, dy) {
+// Keep the patch's centre on its own side of the pattern piece, and the whole patch (w by h cm) off the pocket, which cannot be stitched over.
+const POCKET = { x: 11.5, y: -33 }
+export function limit(z, dx, dy, w = 0, h = 0) {
   const box = z.panel === 'front' ? [[z.at[0] < 0 ? -22 : 7, z.at[0] < 0 ? -7 : 22], [-46, -11]] : z.panel === 'back' ? [[-16, 16], [-50, -8]] : [[-9, 9], [-41, 0]]
-  const move = (at, d, [a, b]) => Math.round((Math.min(b, Math.max(a, at + d)) - at) * 10) / 10
-  return { dx: move(z.at[0], dx, box[0]), dy: move(z.at[1], dy, box[1]) }
+  const keep = (v, [a, b]) => Math.min(b, Math.max(a, v)); let x = keep(z.at[0] + dx, box[0]), y = keep(z.at[1] + dy, box[1])
+  if (z.panel === 'front' && Math.abs(x) + w / 2 > POCKET.x && y - h / 2 < POCKET.y) {
+    const up = Math.min(-11, POCKET.y + h / 2), inward = POCKET.x - w / 2
+    if (inward >= 7 && Math.abs(x) - inward < up - y) x = Math.sign(z.at[0]) * inward; else y = up
+  }
+  const r = v => Math.round(v * 10) / 10; return { dx: r(x - z.at[0]), dy: r(y - z.at[1]) }
 }
 export const GROUPS = [['front', 'الأمام', 'Front'], ['right', 'الكم اليمين', 'Right sleeve'], ['left', 'الكم اليسار', 'Left sleeve'], ['back', 'الظهر', 'Back']]
 
 export const FONTS = [
   { id: 'graduate', ar: 'جامعي', en: 'College', family: '"Graduate","Cairo"', weight: 400, arWeight: 900 },
   { id: 'block', ar: 'عريض', en: 'Block', family: '"Alfa Slab One","Lalezar"', weight: 400 },
+  { id: 'serif', ar: 'كلاسيك', en: 'Classic', family: '"Playfair Display","Amiri"', weight: 900, arWeight: 700 },
   { id: 'script', ar: 'خط يد', en: 'Script', family: '"Yellowtail","Aref Ruqaa"', weight: 400, arWeight: 700 },
 ]
 
@@ -101,6 +112,5 @@ export const LIBRARY = [...STICKERS, ...SHAPES]
 export const FILL = ['chestL', 'back', 'sleeveL1', 'sleeveR1', 'chestR', 'sleeveL2', 'sleeveR2', 'sleeveL3', 'sleeveR3']
 export const blankItem = item
 export const colorName = (id, t) => id ? t(color(id).ar, color(id).en) : t('بدون', 'None')
-// Page colour that makes a jacket stand out.
-const GROUND = { navy: '#e9cfc4', royal: '#f0dcb4', sky: '#f3e3cf', teal: '#eddcc4', black: '#eddad4', charcoal: '#e8cfc6', gray: '#dfe4ea', white: '#bfd0de', cream: '#c4d2cf', beige: '#c3d2d6', burgundy: '#ecd9bd', red: '#d3dde6', coral: '#d3dfe6', pink: '#dde6dc', purple: '#eedfba', mustard: '#cddbe2', orange: '#d0dfe2', brown: '#e9dac0', forest: '#ecdcbc', olive: '#ecdfc6' }
-export const ground = id => GROUND[id] || '#e9cfc4'
+// Page colour behind the jacket while designing: a step away from the cloth, never a colour that competes with it.
+export const ground = id => ['white', 'cream', 'gray', 'sky', 'beige', 'pink'].includes(id) ? '#aebaca' : '#e3e7ec'

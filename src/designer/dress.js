@@ -1,7 +1,7 @@
 // Turns one choice (a back design) into a whole jacket whose colours always belong together.
 // Everything made here carries auto: true, so it follows later changes of colour until the customer edits it.
 import { BACKS, back, withInitials } from './backs.js'
-import { PRESETS, blankItem, color } from './catalog.js'
+import { ALL_ZONES, PRESETS, TEXTS, blankItem, color, zone } from './catalog.js'
 
 const rgb = id => [1, 3, 5].map(i => parseInt(color(id).hex.slice(i, i + 2), 16))
 const light = id => { const [r, g, b] = rgb(id).map(v => (v /= 255) <= .04 ? v / 12.9 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
@@ -25,16 +25,33 @@ function make(d) {
   if (art) out.back = blankItem({ ...artItem(art, d.body), size: 29, dy: 3.6, ...auto })
   return out
 }
+// Heights on the back that are still clear of the design and of other lettering.
+function room(d, me) {
+  const used = ALL_ZONES.filter(z => z.panel === 'back' && z.id !== 'back' && z.id !== me && d.items[z.id]?.kind === 'text').map(z => z.at[1] + d.items[z.id].dy)
+  const rows = d.items.back ? [-46, -10, -41] : [-13, -24, -35, -46]; return rows.find(y => used.every(u => Math.abs(u - y) > 6)) ?? rows[0]
+}
+const inkFor = (d, id) => { const c = palette(d); return zone(id).panel.startsWith('sleeve') ? c.onSleeve : c.main }
+/** An empty text on the back, ready to be typed in and moved. */
+export function newText(d) {
+  const empty = ALL_ZONES.find(z => z.free && d.items[z.id] && !d.items[z.id].text.trim()), n = empty?.free || TEXTS.find(n => !ALL_ZONES.some(z => z.free === n && d.items[z.id])); if (!n) return null
+  const id = empty?.id || `text${n}B`; return { id, item: d.items[id] || blankItem({ kind: 'text', text: '', font: 'graduate', arch: 0, size: 28, tall: true, finish: 'embroidery', main: inkFor(d, id), dy: room(d, id) - zone(id).at[1], auto: true }) }
+}
+/** Moves a text to another part of the jacket. */
+export function placeText(d, from, to, at) {
+  const items = { ...d.items }, z = zone(to), old = items[from]; delete items[from]
+  items[to] = { ...old, ...(at || { dx: 0, dy: z.part === 'B' ? room({ items }, to) - z.at[1] : 0, size: z.size }) }; items[to].size = Math.min(z.max, items[to].size); return restyle({ ...d, items })
+}
 function nameItem(d, text, sample) {
   const old = d.items.name, c = palette(d), keep = old?.moved ? { dx: old.dx, dy: old.dy, size: old.size, rot: old.rot, moved: true } : {}; if (old && !old.auto) return { ...old, text, sample }
-  return blankItem({ ...NAME, ...(d.items.back ? {} : { dy: 0, size: 31, arch: 40 }), ...keep, main: c.main, text, sample })
+  return blankItem({ ...NAME, dy: room(d, 'name') + 13, ...(!d.items.back && { size: 28, tall: true }), ...keep, main: c.main, text, sample })
 }
 // Bring the automatic parts in line with the jacket's present colours.
 export function restyle(d) {
   let items = { ...d.items }; const fresh = d.pick ? make(d) : {}
   for (const id in fresh) { const o = items[id]; if (o?.auto) items[id] = { ...fresh[id], dx: o.dx, dy: o.dy, size: o.size, rot: o.rot, ...(o.styled && { font: o.font, styled: true }) } }
   const n = items.name; if (n?.auto) items.name = nameItem({ ...d, items }, n.text, n.sample)
-  if (n && !n.sample) items = withInitials(items, n.text)
+  if (n?.text && !n.sample) items = withInitials(items, n.text)
+  for (const id in items) if (zone(id)?.free && items[id].auto) items[id] = { ...items[id], main: inkFor(d, id) }
   return { ...d, items }
 }
 // Choosing a design dresses every automatic position again and leaves the customer's own patches, and what they took off, alone.
@@ -43,16 +60,21 @@ export function choose(d, pick) {
   for (const id in fresh) if ((id === 'back' && pick.art) || items[id]?.auto || (!items[id] && !d.off?.includes(id))) items[id] = { ...fresh[id], ...(items[id]?.styled && { font: items[id].font, styled: true }) }
   return restyle({ ...next, items })
 }
-// The wearer's name. Without one, a sample shows where it goes; finish() takes the sample off an order for one person.
+// The wearer's name on a group jacket. sample: shown only while the organiser chooses where names go.
 export const setName = (d, text, sample) => restyle({ ...d, items: { ...d.items, name: nameItem(d, text || sample, !text) } })
-export const finish = d => { const items = { ...d.items }; if (items.name?.sample) delete items.name; return { ...d, items } }
+export const hideSample = d => d.items.name?.sample ? { ...d, items: { ...d.items, name: { ...d.items.name, text: '' } } } : d
+/** What is stored: no samples and no empty texts. A group keeps the place for its names. */
+export function finish(d, group) {
+  const items = { ...(group && !d.items.name ? setName(d, '', ' ') : d).items }; for (const id in items) if (items[id].kind === 'text' && id !== 'name' && !items[id].text.trim()) delete items[id]
+  if (items.name?.sample || items.name?.text === '') { if (group) { items.name = { ...items.name, text: '' }; delete items.name.sample } else delete items.name }
+  return { ...d, items }
+}
 const KEYS = ['body', 'sleeves', 'rib', 'ribStyle', 'stripe', 'snaps', 'accent']
 export const colours = p => Object.fromEntries(KEYS.map(k => [k, p[k]]))
 export const wears = (d, p) => KEYS.every(k => d[k] === p[k])
-// Where a customer begins: a jacket in these colours with room on the back for their own design.
-export const blank = (d, name) => setName(choose({ ...colours(d), items: {} }, { art: null }), '', name)
+// Where a customer begins: a plain jacket in these colours. Everything on it is theirs to add.
+export const blank = d => ({ ...colours(d), pick: { art: null }, items: {} })
 export const jacket = (preset, art, accent, name) => setName(choose({ ...colours(PRESETS[preset]), ...(accent && { accent }), items: {} }, { art }), name)
-// The jackets on the first screen, one for each back design.
-const SHOW = [[1, '099', 'royal', 'SARA'], [5, '077', 'pink', 'NOOR'], [1, '095', 'mustard', 'LAYAN'], [0, '066', 'coral', 'SALIM'], [2, '064', 'mustard', 'OMAR'], [1, '081', 'sky', 'YOUSEF'], [5, '071', 'pink', 'MALAK'], [0, '087', 'coral', 'HIND'], [1, '074', 'burgundy', 'REEM'], [5, '079', 'pink', 'JUDE'], [11, '086', 'sky', 'AHMED'], [1, '078', 'pink', 'MARYAM'],
-  [1, '067', 'red', 'FATMA'], [10, '072', 'mustard', 'HAMED'], [3, '069', 'mustard', 'NASSER'], [1, '062b', 'red', 'RENAD'], [11, '096', 'coral', 'ZAHRA'], [6, '088', 'black', 'KHALID'], [1, '080', 'navy', 'ALI'], [5, '076', 'gray', 'SAID']]
+// The jackets on the first screen, made with the shop's designs.
+const SHOW = [[1, '099', 'royal', 'SARA'], [5, '077', 'pink', 'NOOR'], [0, '087', 'coral', 'HIND'], [1, '095', 'mustard', 'LAYAN'], [3, '069', 'mustard', 'NASSER'], [5, '071', 'pink', 'MALAK'], [0, '066', 'coral', 'SALIM'], [1, '081', 'sky', 'YOUSEF'], [11, '086', 'sky', 'AHMED'], [5, '079', 'pink', 'JUDE']]
 export const LOOKS = SHOW.map(a => jacket(...a))

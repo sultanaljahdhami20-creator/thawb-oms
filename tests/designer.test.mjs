@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { hasTransparency, isPlainBackground, removeBackground } from '../src/designer/background.js'
 import { BACKS, PATCHES, initials } from '../src/designer/backs.js'
-import { LIBRARY, PRESETS, limit, zone } from '../src/designer/catalog.js'
-import { LOOKS, artItem, blank, choose, colours, contrast, finish, palette, restyle, setName } from '../src/designer/dress.js'
+import { FREE_ZONES, LIBRARY, PRESETS, limit, partAt, zone } from '../src/designer/catalog.js'
+import { LOOKS, artItem, blank, choose, colours, contrast, finish, hideSample, newText, palette, placeText, restyle, setName } from '../src/designer/dress.js'
 import { memberDesign, membersTable, parseRoute, sizeTotals } from '../src/designer/group.js'
 import { documentStore, memoryDocs } from '../src/designer/store.js'
+import { presetPicture } from '../src/designer/pictures.js'
 import { Surface } from '../src/designer/surface.js'
 
 // A red ring on a noisy white page, like a JPEG logo.
@@ -36,6 +37,7 @@ test('patches cannot be dragged off their part of the jacket', () => {
   const z = zone('chestL'), far = limit(z, 500, -500)
   assert.ok(z.at[0] + far.dx <= 22 && z.at[1] + far.dy >= -46)
   assert.deepEqual(limit(z, 1, 2), { dx: 1, dy: 2 })
+  for (const q of ['chestL', 'chestR']) for (const [dx, dy, w, h] of [[0, -20, 8, 5], [-8, -25, 8, 5], [3, -14, 15, 6], [6, -25, 4, 4]]) { const c = zone(q), m = limit(c, dx, dy, w, h), x = Math.abs(c.at[0] + m.dx), y = c.at[1] + m.dy; assert.ok(x + w / 2 <= 11.6 || y - h / 2 >= -33.1, 'clear of the pocket') }
 })
 
 test('the 3D model gives patches their true size on the cloth', () => {
@@ -107,14 +109,27 @@ test('choosing another design keeps what the customer placed or removed', () => 
   const out = choose(d, { art: '077' }); assert.equal(out.items.back.art, '077'); assert.equal(out.items.chestL, own); assert.ok(!out.items.sleeveL1); assert.equal(out.items.name.text, d.items.name.text)
 })
 
-test('initials follow the name and a sample name is never ordered', () => {
+test('initials follow the name and a sample name is never shown or ordered', () => {
   assert.equal(initials('Sara Al-Rahbi'), 'SR'); assert.equal(initials('سارة أحمد'), 'سأ'); assert.equal(initials('  '), '')
-  const sample = setName(LOOKS[0], '', 'NAME'); assert.equal(sample.items.name.text, 'NAME'); assert.ok(!finish(sample).items.name)
-  const named = finish(setName(sample, 'Omar Said', 'NAME')); assert.equal(named.items.name.text, 'Omar Said'); assert.equal(named.items.chestL.text, 'OS')
-  const member = memberDesign(sample, { name: true }, { name: 'Noor' }); assert.equal(member.items.name.text, 'Noor'); assert.equal(member.items.chestL.text, 'N')
-  const typed = { ...sample, items: { ...sample.items, chestL: { ...sample.items.chestL, text: 'AB', typed: true } } }; assert.equal(memberDesign(typed, { name: true }, { name: 'Noor' }).items.chestL.text, 'AB')
+  const sample = setName(LOOKS[0], '', 'NAME'); assert.equal(sample.items.name.text, 'NAME'); assert.equal(hideSample(sample).items.name.text, ''); assert.ok(!finish(sample).items.name)
+  const group = finish(sample, true); assert.equal(group.items.name.text, ''); assert.ok(!group.items.name.sample)
+  const member = memberDesign(group, { name: true }, { name: 'Noor' }); assert.equal(member.items.name.text, 'Noor'); assert.equal(member.items.chestL.text, 'N')
 })
 
-test('a customer starts without any of the shop designs on the jacket', () => {
-  for (const l of LOOKS) { const d = blank(l, 'NAME'); assert.equal(d.body, l.body); assert.ok(!d.items.back); assert.ok(!Object.values(d.items).some(i => i.kind === 'back' && i.art !== 'mono')); assert.ok(d.items.name.sample) }
+test('a customer starts with a plain jacket and a group still has a place for its names', () => {
+  for (const l of LOOKS) { const d = blank(l); assert.equal(d.body, l.body); assert.deepEqual(d.items, {}); assert.deepEqual(finish(d).items, {}) }
+  const g = finish(blank(LOOKS[0]), true); assert.equal(g.items.name.text, ''); assert.equal(memberDesign(g, { name: true }, { name: 'سارة' }).items.name.text, 'سارة')
 })
+
+test('texts are added clear of each other, move anywhere and stay readable', () => {
+  let d = { ...blank(LOOKS[0]), items: { back: { kind: 'image', src: 'x', size: 27, dx: 0, dy: 3.6, rot: 0 } } }
+  const a = newText(d); assert.equal(a.item.text, ''); d = { ...d, items: { ...d.items, [a.id]: a.item } }; assert.equal(newText(d).id, a.id, 'an empty text is used again'); assert.ok(!finish(d).items[a.id])
+  d.items[a.id] = { ...a.item, text: 'SARA' }; const b = newText(d); assert.notEqual(b.id, a.id); assert.ok(Math.abs(b.item.dy - a.item.dy) > 6)
+  d = restyle({ ...d, ...colours(PRESETS[3]) }); assert.ok(contrast(d.items[a.id].main, d.body) > 2.6)
+  const to = partAt(zone(a.id).free, 'sleeve+', 0).id, moved = placeText(d, a.id, to); assert.ok(!moved.items[a.id]); assert.equal(moved.items[to].text, 'SARA'); assert.ok(moved.items[to].size <= zone(to).max); assert.ok(contrast(moved.items[to].main, d.sleeves) > 2.6)
+  const g = finish(d, true); assert.ok(Math.abs(g.items.name.dy - g.items[a.id].dy) > 6, 'names do not land on a text')
+  let full = blank(LOOKS[0]); for (let i = 0; i < 4; i++) { const n = newText(full); full = { ...full, items: { ...full.items, [n.id]: { ...n.item, text: 'A' } } } } assert.equal(newText(full), null)
+  assert.equal(partAt(1, 'front', -3).part, 'R'); assert.equal(partAt(1, 'front', 3).part, 'L'); assert.equal(new Set(FREE_ZONES.map(z => z.id)).size, 20)
+})
+
+test('every colour set has its picture', () => { for (const p of PRESETS) assert.ok(readFileSync(new URL(presetPicture(p))).length > 2000, p.en) })

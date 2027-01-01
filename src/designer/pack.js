@@ -27,7 +27,7 @@ export async function buildPack(order, { ar, shots, onStep }) {
   const t = (a, e) => ar ? a : e, d = order.design, members = order.members || [], group = order.kind === 'group', files = {}, pages = []
   await document.fonts.load(`700 52px ${FONT}`, 'ثوب THAWB').catch(() => {})
   const steps = ALL_ZONES.filter(z => isFilled(d.items[z.id])).length + members.length + 2; let done = 0; const tick = () => onStep?.(++done / steps)
-  const parts = []; for (const z of ALL_ZONES) { const item = d.items[z.id]; if (!isFilled(item)) continue; const art = await flatPatch(item); tick(); if (art) parts.push({ z, item, art }) }
+  const parts = []; for (const z of ALL_ZONES) { let item = d.items[z.id]; if (z.id === 'name' && group && item && !isFilled(item)) item = { ...item, text: members.find(m => m.name)?.name || '' }; if (!isFilled(item)) continue; const art = await flatPatch(item); tick(); if (art) parts.push({ z, item, art }) }
 
   // overview
   { const p = page(ar); head(p, t('ملف التصنيع', 'Production file'), order, 1); pages.push(p.c)

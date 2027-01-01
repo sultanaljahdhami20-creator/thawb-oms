@@ -26,14 +26,10 @@ async function pdfPages(file, limit) {
   }
   return pages
 }
-// Cuts a picture to a box, an oval inside it, or a hand-drawn outline. All positions are fractions of the picture.
-export async function cropPicture(src, { shape, box, path }) {
-  const img = await loadImage(src), W = img.naturalWidth, H = img.naturalHeight
-  const b = shape === 'free' ? (xs => ys => ({ x: Math.max(0, Math.min(...xs)), y: Math.max(0, Math.min(...ys)), r: Math.min(1, Math.max(...xs)), b: Math.min(1, Math.max(...ys)) }))(path.map(p => p[0]))(path.map(p => p[1])) : { x: box.x, y: box.y, r: box.x + box.w, b: box.y + box.h }
-  const c = sheet((b.r - b.x) * W, (b.b - b.y) * H), g = c.getContext('2d'); g.beginPath()
-  if (shape === 'round') g.ellipse(c.width / 2, c.height / 2, c.width / 2, c.height / 2, 0, 0, 7); else if (shape === 'free') path.forEach(([x, y]) => g.lineTo((x - b.x) * W, (y - b.y) * H)); else g.rect(0, 0, c.width, c.height)
-  g.clip(); g.drawImage(img, -b.x * W, -b.y * H); const clear = hasTransparency(g.getImageData(0, 0, c.width, c.height).data)
-  return { src: await fitPicture(encode(c, clear, .92), 450000), clear }
+/** Cuts a picture to a box given in fractions of it. */
+export async function cropPicture(src, { x, y, w, h }) {
+  const img = await loadImage(src), W = img.naturalWidth, H = img.naturalHeight, c = sheet(w * W, h * H), g = c.getContext('2d')
+  g.drawImage(img, -x * W, -y * H); const clear = hasTransparency(g.getImageData(0, 0, c.width, c.height).data); return { src: await fitPicture(encode(c, clear, .92), 450000), clear }
 }
 
 const isPdf = f => f.type === 'application/pdf' || /\.(pdf|ai)$/i.test(f.name)

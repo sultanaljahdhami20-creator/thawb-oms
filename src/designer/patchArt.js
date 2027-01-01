@@ -74,7 +74,7 @@ export async function buildPatch(item, max = 0) {
   if (x1 < x0) return null
   const sw = x1 - x0 + 1, sh = y1 - y0 + 1, wide = item.kind === 'text', sizePx = wide ? sw : Math.max(sw, sh)
   // Short names would fill the whole back if stretched to full width, so letter height is capped too.
-  const room = (item.arch ? 12 : 5) * sw / sh, size = wide && room < 30 ? item.size * room / 30 : item.size
+  const room = (item.arch ? 12 : item.tall ? 8 : 5) * sw / sh, size = wide && room < 30 ? item.size * room / 30 : item.size
   const res = max || Math.min(item.kind === 'back' ? 1150 : wide ? 1000 : 560, Math.max(260, size * 38)), k = res / sizePx, cm = size / res // cm per pixel
   const edge = item.backing ? Math.max(3, (item.size > 15 ? .62 : .42) / cm) : 0, pad = Math.ceil(edge + .55 / cm)
   const W = Math.round(sw * k + pad * 2), H = Math.round(sh * k + pad * 2)

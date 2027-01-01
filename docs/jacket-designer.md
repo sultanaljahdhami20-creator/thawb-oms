@@ -6,7 +6,9 @@ Customer page, separate from the team's order system (`index.html`). `npm run de
 - Patches are placed in centimetres on the flat pattern piece (`surface.js`), so sizes in the order text are real.
 - Uploads (pictures, SVG, PDF) are read and their background removed in the browser (`files.js`, `background.js`).
 
-- Customers can also crop an uploaded picture (`Cropper.jsx`): a box, a circle or a free cut.
+- Customers can crop an uploaded picture (`Cropper.jsx`): pull the corners of one frame, then Done.
+- A new design starts as a plain jacket. Up to four texts can be added and dragged to any part of it (`FREE_ZONES` in `catalog.js`, `newText` and `placeText` in `dress.js`).
+- The small jacket pictures are photographs of the 3D model. After changing `PRESETS` or the first four `LOOKS`, run `node tools/jacket-pictures/shoot.mjs` (needs Playwright).
 - The shop's own back designs and patches: pictures in `assets/designs/`, listed with their names and file numbers in `backs.js`. They are never recoloured or redrawn; only the customer's name changes. To use a sharper picture, replace `<id>.webp` (transparent ground). On cloth too close to their own colours they get a plain edge around them.
 - Those designs only dress the example jackets for now. `PICKER = true` in `backs.js` lets customers choose from them.
 - How a jacket is put together from a design, colours and a name, and the jackets on the first screen (`LOOKS`): `dress.js`.

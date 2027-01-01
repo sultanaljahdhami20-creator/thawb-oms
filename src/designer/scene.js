@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import modelUrl from './assets/jacket.glb?url'
 import model from './assets/jacket.json'
 import markUrl from './assets/mark.png'
-import { ALL_ZONES, RIBS, ZONES, color, limit, zone } from './catalog'
+import { ALL_ZONES, RIBS, ZONES, color, limit, partAt, zone } from './catalog'
 import { isFilled } from './order'
 import { Surface } from './surface'
 import { buildPatch, loadImage } from './patchArt'
@@ -99,10 +99,10 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     fly = { from, to, start: performance.now(), ms }; wake(ms + 300)
   }
   let current = ['hero']
-  function view(name, zoneId) { current = [name, zoneId]; showing = false; seen = performance.now(); onView?.(name); go(aimAt(name, zoneId)) }
-  function aimAt(name, zoneId) {
+  function view(name, zoneId, item) { current = [name, zoneId, item]; showing = false; seen = performance.now(); onView?.(name); go(aimAt(name, zoneId, item)) }
+  function aimAt(name, zoneId, item) {
     const to = placeAt(VIEWS[name])
-    if (zoneId) { const s = spotOf(zoneId); to.t.lerp(s.p, .62); to.d = distance(zoneId === 'back' || zone(zoneId).text ? .78 : .56); to.a = zone(zoneId).panel === 'front' ? Math.atan2(s.n.x, s.n.z) * .7 : to.a }
+    if (zoneId) { const s = spotOf(zoneId, item); to.t.lerp(s.p, .62); to.d = distance(zone(zoneId).panel === 'back' ? .78 : .56); to.a = zone(zoneId).panel === 'front' ? Math.atan2(s.n.x, s.n.z) * .7 : to.a }
     return to
   }
   const spots = {}
@@ -246,12 +246,16 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     }
     fly = null; showing = false; aim(e); const p = hitPatch(); press = { x: e.clientX, y: e.clientY, id: p?.id }
     if (p && p.id === selected) { // only the chosen patch moves; anything else turns the jacket
-      const h = ray.intersectObject(panels[zone(p.id).panel], false)[0]; if (!h) return
-      drag = { e: p, u: h.uv.x - p.item.dx, v: h.uv.y - p.item.dy }; controls.enabled = false; canvas.setPointerCapture(e.pointerId)
+      const z = zone(p.id), h = ray.intersectObject(panels[z.panel], false)[0]; if (!h) return
+      drag = { e: p, from: p.id, u: h.uv.x - z.at[0] - p.item.dx, v: h.uv.y - z.at[1] - p.item.dy }; controls.enabled = false; canvas.setPointerCapture(e.pointerId)
     }
   }
   const fit = (id, size, rot) => { rot = Math.round(((rot + 540) % 360) - 180); return { size: Math.round(Math.min(zone(id).max, Math.max(zone(id).text ? 12 : 4, size)) * 2) / 2, rot: Math.abs(rot) < 5 ? 0 : rot } }
-  const tell = e => onMove?.(e.id, { dx: e.item.dx, dy: e.item.dy, size: e.item.size, rot: e.item.rot })
+  const span = e => { const k = e.item.size / e.built, a = e.item.rot * Math.PI / 180, [w, h] = (e.art?.real || [0, 0]).map(v => v * k), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [w * c + h * s, w * s + h * c] }
+  const tell = (e, from = e.id) => { e.item = { ...e.item, ...limit(zone(e.id), e.item.dx, e.item.dy, ...span(e)) }; shape(e); report(e, from) }
+  const report = (e, from) => onMove?.(e.id, { dx: e.item.dx, dy: e.item.dy, size: e.item.size, rot: e.item.rot }, from)
+  // A text follows the finger onto any part of the jacket; other patches stay on theirs.
+  function carry(e, z) { const was = zone(e.id); patches.delete(e.id); e.id = selected = z.id; patches.set(z.id, e); e.mesh.userData.zone = z.id; if (was.panel !== z.panel) { drag.u = drag.v = 0; e.item = { ...e.item, size: Math.min(z.max, e.item.size * z.size / was.size) } } }
   const onDrag = e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY])
     if (drag?.pinch) {
@@ -259,14 +263,15 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
       const [a, b] = [...touches.values()], p = drag.pinch; drag.e.item = { ...drag.e.item, ...fit(drag.e.id, p.size * Math.hypot(a[0] - b[0], a[1] - b[1]) / p.d, p.rot - (Math.atan2(b[1] - a[1], b[0] - a[0]) - p.a) * 180 / Math.PI) }; shape(drag.e); return
     }
     if (!drag) { if (e.pointerType === 'mouse' && !e.buttons) { aim(e); const p = hitPatch(); canvas.style.cursor = p ? (p.id === selected ? 'move' : 'pointer') : 'grab' } return }
-    aim(e); const z = zone(drag.e.id), h = ray.intersectObject(panels[z.panel], false)[0]; if (!h) return
-    drag.e.item = { ...drag.e.item, ...limit(z, h.uv.x - drag.u, h.uv.y - drag.v) }; shape(drag.e)
+    aim(e); let z = zone(drag.e.id); const h = z.free ? ray.intersectObjects(Object.keys(surfaces).map(n => panels[n]), false)[0] : ray.intersectObject(panels[z.panel], false)[0]; if (!h) return
+    if (z.free) { const to = partAt(z.free, h.object.name, h.uv.x - (h.object.name === z.panel ? drag.u : 0)); if (to && to !== z) { carry(drag.e, to); z = to } }
+    drag.e.item = { ...drag.e.item, ...limit(z, h.uv.x - drag.u - z.at[0], h.uv.y - drag.v - z.at[1], ...span(drag.e)) }; shape(drag.e)
   }
   const onUp = e => {
     touches.delete(e.pointerId); if (!e.isPrimary && !drag?.pinch) return
     controls.enabled = true
     const still = press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7
-    if (drag) { const d = drag; drag = null; if (!still || d.pinch) tell(d.e) }
+    if (drag) { const d = drag; drag = null; if (!still || d.pinch) tell(d.e, d.from) }
     else if (still) {
       aim(e); const h = ray.intersectObject(jacket, true)[0]; if (h) poke(h.point)
       if (press.id) onPick?.(press.id); else if (h) onPart?.(PARTS[h.object.name] || 'body', h.point.clone())
@@ -300,7 +305,7 @@ export async function createScene(host, { onPick, onPart, onMove, onProgress, on
     if (ringEl) {
       const p = patches.get(selected), on = p?.art && !p.start && eye.copy(camera.position).sub(p.pose.uCentre.value).normalize().dot(p.pose.uAxis.value) > .25; ringEl.style.visibility = on ? '' : 'hidden'
       if (on) { const k = p.item.size / p.built, c = screen(p.pose.uCentre.value), px = height / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(p.pose.uCentre.value)) / 100
-        ringEl.style.width = Math.max(46, p.art.real[0] * k * px + 22) + 'px'; ringEl.style.height = Math.max(46, p.art.real[1] * k * px + 22) + 'px'; ringEl.style.transform = `translate(${c[0].toFixed(1)}px,${c[1].toFixed(1)}px) translate(-50%,-50%) rotate(${-p.item.rot}deg)` }
+        ringEl.style.width = Math.max(74, p.art.real[0] * k * px + 24) + 'px'; ringEl.style.height = Math.max(56, p.art.real[1] * k * px + 24) + 'px'; ringEl.style.transform = `translate(${c[0].toFixed(1)}px,${c[1].toFixed(1)}px) translate(-50%,-50%) rotate(${-p.item.rot}deg)` }
     }
     for (const { id, el } of dots) {
       const s = spotOf(id); v.copy(s.p).addScaledVector(s.n, .006); eye.copy(camera.position).sub(v).normalize(); const facing = eye.dot(s.n); v.project(camera)

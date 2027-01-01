@@ -1,33 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, Crop, FileImage, ImageUp, Palette, Sticker, Trash2, X } from 'lucide-react'
-import { FILL, FINISHES, FONTS, LIBRARY, PRESETS, RIBS, SIZES, ZONES, blankItem, color, colorName, zone } from './catalog'
+import { Check, ChevronDown, Copy, Crop, FileImage, ImageUp, Move, Palette, Trash2, Type, X } from 'lucide-react'
+import { ALL_ZONES, FILL, FREE_ZONES, FINISHES, FONTS, LIBRARY, PRESETS, RIBS, SIZES, ZONES, blankItem, color, colorName, zone } from './catalog'
 import { ACCEPT, readDesign, readReference } from './files'
 import { isFilled } from './order'
 import { Chips, ColorField, Field, Label, Stepper, Swatches, UploadButton } from './ui'
 import { BACKS, LETTERS, PATCHES, PICKER, back } from './backs'
 import { artItem, colours, palette, wears } from './dress'
 import { useLetters } from './thumbs'
-import JacketBack from './JacketBack'
+import { presetPicture } from './pictures'
 import Cropper from './Cropper'
 import markUrl from './assets/mark.png'
 
 const libUri = (l, a = '#202f4d', b = '#e05e5c') => 'data:image/svg+xml,' + encodeURIComponent(l.svg(a, b))
 
-// --- step 1: the customer's own design for the back (or one of the shop's, with PICKER) -----------
-export function BackTool({ design, onPick, onUpload, onEdit, onPatches, busy, t }) {
-  const now = design.items.back?.kind === 'back' ? design.items.back.art : null, own = design.items.back?.kind === 'image' && design.items.back.src, filled = isFilled(design.items.back)
-  const mine = ZONES.filter(z => z.id !== 'back' && isFilled(design.items[z.id]) && !design.items[z.id].auto).length
+// A picture can be cropped again later: the next crop starts from the whole picture.
+const originals = new Map()
+function CropButton({ item, put, t, ...rest }) {
+  const [open, setOpen] = useState(false), whole = originals.get(item.src) || item.src
+  const done = ({ src, clear }) => { originals.set(src, whole); put({ src, cut: clear ? false : item.cut }); setOpen(false) }
+  return <><button type="button" {...rest} onClick={() => setOpen(true)}><Crop/>{t('قص', 'Crop')}</button>{open && <Cropper src={whole} onDone={done} onClose={() => setOpen(false)} t={t}/>}</>
+}
+
+// --- step 1: the customer's own design for the back, texts and smaller pictures -----------
+export function BackTool({ design, onPick, onUpload, setItem, onEdit, onRemove, onText, onPatches, busy, t }) {
+  const it = design.items.back, now = it?.kind === 'back' ? it.art : null, own = it?.kind === 'image' && it.src
+  const texts = ALL_ZONES.filter(z => (z.free || z.text) && design.items[z.id]?.text?.trim() && !design.items[z.id].sample), mine = ZONES.filter(z => z.id !== 'back' && isFilled(design.items[z.id])).length
   return <>
-    <h1>{PICKER ? t('اختار تصميم الظهر', 'Choose the back design') : t('ارفع تصميم الظهر', 'Upload the back design')}</h1>
-    {PICKER ? <div className="backs">
-      {BACKS.map(b => <button type="button" key={b.id} aria-pressed={now === b.id} onClick={() => onPick(b.id)}><JacketBack {...design} art={b.id} close/><span>{t(b.ar, b.en)}<small>{t('رقم ', 'No. ')}<bdi dir="ltr">{b.no}</bdi></small></span></button>)}
-      <UploadButton id="own-back" className={own ? 'own on' : 'own'} accept={ACCEPT} disabled={busy} onFiles={onUpload}><i aria-hidden="true">{own ? <img alt="" src={own}/> : <ImageUp/>}</i><span>{busy ? t('لحظة…', 'One moment…') : own ? t('غيّر صورتك', 'Change picture') : t('ارفع تصميمك', 'Upload your own')}</span></UploadButton>
-    </div>
-      : <>
-        <UploadButton id="own-back" className="hero-upload" accept={ACCEPT} disabled={busy} onFiles={onUpload}>{own ? <img alt="" src={own}/> : <ImageUp/>}<span><strong>{busy ? t('لحظة، نجهّز تصميمك…', 'One moment, preparing your design…') : own ? t('غيّر التصميم', 'Change the design') : t('ارفع تصميمك', 'Upload your design')}</strong><small>{t('صورة أو PDF، ونشيل الخلفية لك', 'Picture or PDF. We remove the background')}</small></span></UploadButton>
-        {!filled && <p className="tip">{t('ما عندك تصميم؟ كمّل، وبيكون اسمك كبير على الظهر.', 'No design? Carry on, and your name goes large on the back.')}</p>}</>}
-    {(own || (!PICKER && filled)) && <button type="button" className="extra" id="edit-back" onClick={onEdit}><Crop/><span>{own ? t('قص صورتك أو عدّلها أو احذفها', 'Crop, adjust or remove your picture') : t('عدّل تصميم الظهر أو احذفه', 'Adjust or remove the back design')}</span><ChevronDown/></button>}
-    <button type="button" className="extra" id="patches" onClick={onPatches}><Sticker/><span>{t('زيد صور على الأكمام والصدر', 'Add pictures to the sleeves and chest')}<small>{mine ? t(`أضفت ${mine}`, `${mine} added`) : t('اختياري', 'Optional')}</small></span><ChevronDown/></button>
+    <h1>{t('حط تصميمك', 'Add your design')}</h1>
+    {PICKER && <div className="backs">{BACKS.map(b => <button type="button" key={b.id} aria-pressed={now === b.id} onClick={() => onPick(b.id)}><i style={{ background: color(design.body).hex }}><img alt="" src={b.src}/></i><span>{t(b.ar, b.en)}<small>{t('رقم ', 'No. ')}<bdi dir="ltr">{b.no}</bdi></small></span></button>)}</div>}
+    <div className="block"><UploadButton id="own-back" className="hero-upload" accept={ACCEPT} disabled={busy} onFiles={onUpload}>{own ? <img alt="" src={own}/> : <ImageUp/>}<span><strong>{busy ? t('لحظة، نجهّز تصميمك…', 'One moment, preparing your design…') : own ? t('غيّر تصميم الظهر', 'Change the back design') : t('ارفع تصميم الظهر', 'Upload the back design')}</strong><small>{t('صورة أو PDF، ونشيل الخلفية لك', 'Picture or PDF. We remove the background')}</small></span></UploadButton>
+      {isFilled(it) && <div className="trio">{own && <CropButton id="crop" item={it} put={p => setItem('back', p)} t={t}/>}<button type="button" id="edit-back" onClick={onEdit}><Move/>{t('الحجم والمكان', 'Size and place')}</button><button type="button" id="remove-back" onClick={onRemove}><Trash2/>{t('احذف', 'Remove')}</button></div>}</div>
+    <button type="button" className="extra" id="add-text" onClick={() => onText()}><Type/><span>{t('اكتب نص', 'Add text')}<small>{t('اسمك أو أي كلمة، وحطها وين ما تبغى', 'Your name or any words, anywhere you like')}</small></span><ChevronDown/></button>
+    {texts.length > 0 && <div className="placed">{texts.map(z => <button type="button" key={z.id} onClick={() => onText(z.id)}><strong dir="auto">{design.items[z.id].text}</strong><span>{z.place ? t(z.place.ar, z.place.en) : t(z.ar, z.en)}</span></button>)}</div>}
+    <button type="button" className="extra" id="patches" onClick={onPatches}><ImageUp/><span>{t('صور على الأكمام والصدر', 'Pictures on the sleeves and chest')}<small>{mine ? t(`أضفت ${mine}`, `${mine} added`) : t('اختياري', 'Optional')}</small></span><ChevronDown/></button>
+  </>
+}
+
+// --- one text: type it, drag it on the jacket, pull its corner to size and turn it ---
+export function TextTool({ design, active, setItem, onPlace, onRemove, onDone, groupName, t }) {
+  const item = design.items[active], z = zone(active), put = p => setItem(active, p)
+  return <>
+    <div className="head"><h2>{groupName ? t('مكان أسماء المجموعة', 'Where the names go') : t('النص', 'Text')}</h2>{!groupName && <button type="button" className="icon" id="remove-text" aria-label={t('احذف النص', 'Remove the text')} title={t('احذف النص', 'Remove the text')} onClick={onRemove}><Trash2/></button>}<button type="button" className="done" onClick={onDone}><Check/>{t('تم', 'Done')}</button></div>
+    {groupName ? <p className="tip">{t('هذا مثال بس. اسحبه للمكان اللي تبغى أسماء المجموعة فيه، وكل واحد يكتب اسمه بنفسه.', 'This is only a sample. Drag it to where the names should go. Everyone types their own.')}</p>
+      : <Field id="text" label={t('اكتب هنا', 'Type here')} value={item.text} maxLength={28} dir="auto" autoFocus autoComplete="off" onChange={text => put({ text })}/>}
+    {z.free && <div className="block"><Label>{t('المكان', 'Place')}<small>{t('أو اسحبه بإصبعك على الجاكيت', 'or drag it on the jacket')}</small></Label><Chips label={t('المكان', 'Place')} value={active} onChange={onPlace} options={FREE_ZONES.filter(q => q.free === z.free).map(q => [q.id, t(q.place.ar, q.place.en)])}/></div>}
+    <div className="block"><Label>{t('الخط', 'Font')}</Label><Fonts {...{ item, put, t }}/></div>
+    <Stepper label={t('الحجم', 'Size')} unit="" value={item.size} min={4} max={z.max} step={1} onChange={size => put({ size })} less={t('أصغر', 'Smaller')} more={t('أكبر', 'Larger')}/>
+    <Chips label={t('شكل السطر', 'Line shape')} value={item.arch ? 40 : 0} onChange={arch => put({ arch })} options={[[0, t('مستقيم', 'Straight')], [40, t('مقوّس', 'Curved')]]}/>
+    <ColorField label={t('اللون', 'Colour')} value={item.main} onChange={main => put({ main })} t={t}/>
   </>
 }
 
@@ -36,7 +56,7 @@ export function ColorsTool({ design, change, part, setPart, open, setOpen, t }) 
   const parts = [['body', t('الجاكيت', 'Jacket')], ['sleeves', t('الأكمام', 'Sleeves')], ['rib', t('الياقة والأطراف', 'Collar and cuffs')], ['snaps', t('الأزرار', 'Buttons')]]
   return <>
     <h1>{t('اختار الألوان', 'Choose the colours')}</h1>
-    <div className="sets">{PRESETS.map(p => <button type="button" key={p.en} aria-pressed={wears(design, p)} onClick={() => change(colours(p), 'preset' + p.en)}><JacketBack {...p} art={design.items.back?.art} src={design.items.back?.cut === false ? design.items.back.src : null}/><span>{t(p.ar, p.en)}</span></button>)}</div>
+    <div className="sets">{PRESETS.map(p => <button type="button" key={p.en} aria-pressed={wears(design, p)} onClick={() => change(colours(p), 'preset' + p.en)}><img alt="" src={presetPicture(p)}/><span>{t(p.ar, p.en)}</span></button>)}</div>
     <button type="button" className="extra" id="parts" aria-expanded={open} onClick={() => setOpen(!open)}><Palette/><span>{t('أغيّر لون كل جزء بنفسي', 'Colour each part myself')}<small>{t('اختياري', 'Optional')}</small></span><ChevronDown/></button>
     {open && <>
       <div className="parts" role="group" aria-label={t('جزء الجاكيت', 'Jacket part')}>{parts.map(([id, label]) => <button type="button" key={id} aria-pressed={part === id} onClick={() => setPart(id)}><i style={{ background: color(design[id]).hex }}/>{label}</button>)}</div>
@@ -70,11 +90,9 @@ function madeOf(it, design, zoneId) {
   if (it.id === 'mono') return { ...LETTER, kind: 'back', main, detail, typed: true }
   return it.id === 'mark' ? { kind: 'library', lib: 'mark', main } : artItem(it.id, sleeve ? design.sleeves : design.body)
 }
-const originals = new Map() // cropped picture → the one it was cut from, so a second crop starts from the whole picture
-
 // --- extra patches (optional) ----------------------------------------------------
 export function DesignsTool({ design, active, setActive, look, setItem, moveItem, removeItem, aim, onBack, t }) {
-  const [cropping, setCropping] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [more, setMore] = useState(false)
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [more, setMore] = useState(false)
   const item = active && design.items[active], filled = isFilled(item), z = active && zone(active), own = LIBRARY.find(l => l.id === item?.lib)?.own || (item?.kind === 'back' && item.art !== 'mono'), mono = item?.art === 'mono', lettered = mono || item?.kind === 'letter'
   const start = id => ({ size: zone(id).size, finish: 'embroidery', backing: null })
   const free = taken => FILL.find(id => !isFilled(design.items[id]) && !taken.includes(id))
@@ -95,7 +113,6 @@ export function DesignsTool({ design, active, setActive, look, setItem, moveItem
   }
   function add(it) { const id = active || free([]); if (!id) { setError(t('كل المواضع ممتلئة. احذف باتش عشان تضيف غيره.', 'Every position is taken. Remove a patch to add another.')); return } setItem(id, blankItem({ ...start(id), ...madeOf(it, design, id) }), true); look(id) }
   const drop = (it, { id, dx, dy }) => { setItem(id, blankItem({ ...start(id), ...madeOf(it, design, id), dx, dy }), true); look(id) }
-  const cropped = ({ src, clear }) => { const from = originals.get(item.src) || item.src; originals.set(src, from); setItem(active, { src, cut: clear ? false : item.cut }); setCropping(false) }
 
   const pickers = <>
     <UploadButton id="design-files" className="hero-upload" accept={ACCEPT} multiple={!active} disabled={busy} onFiles={upload}>
@@ -122,9 +139,8 @@ export function DesignsTool({ design, active, setActive, look, setItem, moveItem
       <Stepper label={t('الحجم', 'Size')} unit={t(' سم', ' cm')} value={item.size} min={4} max={z.max} step={1} onChange={size => put({ size })} less={t('أصغر', 'Smaller')} more={t('أكبر', 'Larger')}/>
       <div className="block"><Label>{t('المكان', 'Place')}</Label>
         <Chips label={t('المكان', 'Place')} value={active} onChange={id => { moveItem(active, id); look(id) }} options={ZONES.map(q => [q.id, t(q.ar, q.en)])}/></div>
-      {item.kind === 'image' && <><div className="pair"><button type="button" id="crop" onClick={() => setCropping(true)}><Crop/>{t('قص الصورة', 'Crop')}</button>
-        <UploadButton id="replace" className="tile" accept={ACCEPT} disabled={busy} onFiles={upload}><ImageUp/>{t('غيّر الصورة', 'Replace')}</UploadButton></div>
-        {cropping && <Cropper src={originals.get(item.src) || item.src} onDone={cropped} onClose={() => setCropping(false)} t={t}/>}<div className="row">
+      {item.kind === 'image' && <><div className="pair"><CropButton id="crop" {...{ item, put, t }}/>
+        <UploadButton id="replace" className="tile" accept={ACCEPT} disabled={busy} onFiles={upload}><ImageUp/>{t('غيّر الصورة', 'Replace')}</UploadButton></div><div className="row">
         <label className="check"><input id="cut" type="checkbox" checked={item.cut !== false} onChange={e => put({ cut: e.target.checked })}/>{t('شيل الخلفية', 'Remove background')}</label></div></>}
       {item.kind !== 'image' && !own && <ColorField label={t('اللون', 'Colour')} value={item.main} onChange={main => put({ main })} t={t}/>}
       <button type="button" className="more" aria-expanded={more} onClick={() => setMore(!more)}>{t('خيارات أكثر', 'More options')}<ChevronDown/></button>
